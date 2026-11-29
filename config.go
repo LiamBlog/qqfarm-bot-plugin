@@ -359,10 +359,15 @@ func (c *Config) Get() FarmConfig {
 	return farm
 }
 
-func (c *Config) Set(farm FarmConfig) error {
+func (c *Config) Set(farm FarmConfig) error { return c.SetIfUnchanged(farm, "") }
+
+func (c *Config) SetIfUnchanged(farm FarmConfig, expected string) error {
 	farm = normalizeFarm(farm)
 	c.operationMu.Lock()
 	defer c.operationMu.Unlock()
+	if expected != "" && expected != farmFingerprint(c.Get()) {
+		return errConfigChanged
+	}
 	if c.Path != "" {
 		data, err := json.MarshalIndent(map[string]any{"farm": farm}, "", "  ")
 		if err != nil {

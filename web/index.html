@@ -986,7 +986,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
           <label for="f_panelStrategy">自动面板策略</label>
           <div class="field"><select id="f_panelStrategy"><option value="broadcast">广播：推送全部目标面板</option><option value="primary_backup">主备：优先级最高的可用面板</option><option value="first_available">首个可用：只推送一个面板</option></select><small>主备按面板优先级选择，首个可用按路由顺序选择；手动推送仍可指定目标。</small></div>
           <label for="f_maxConcurrent">最大并发</label>
-          <div class="field"><input type="number" id="f_maxConcurrent" min="1" max="8"><small>同时执行的面板推送任务数，范围 1–8。</small></div>
+          <div class="field"><input type="number" id="f_maxConcurrent" min="1" max="8"><small>全局同时执行的推送任务数，范围 1–8；单个面板最多 2 个任务，避免慢面板占满队列。</small></div>
           <label for="f_circuitFails">熔断阈值</label>
           <div class="field"><input type="number" id="f_circuitFails" min="1" max="20"><small>面板连续失败达到 N 次后暂停自动推送，手动测试和手动推送不受影响。</small></div>
           <label for="f_circuitCooldownMinutes">熔断恢复（分钟）</label>
@@ -1980,7 +1980,7 @@ function renderPanels(s){
   })
   const html=rows.map((p,i)=>({p,i})).sort((a,b)=>Number(a.p.ok)-Number(b.p.ok)).map(({p,i})=>{
     const isActive=i===active, isPaused=!!p.paused
-    const circuit=p.circuitOpen?`<span class="pill r" title="自动任务已熔断，${p.circuitUntil?new Date(p.circuitUntil).toLocaleTimeString('zh-CN',{hour12:false}):'稍后'}后重试">熔断 ${p.circuitFailures||0} 次</span>`:''
+    const circuit=p.circuitOpen?`<span class="pill r" title="自动任务已熔断，${p.circuitUntil?new Date(p.circuitUntil).toLocaleTimeString('zh-CN',{hour12:false}):'稍后'}后重试">熔断 ${p.circuitFailures||0} 次</span>`:p.circuitRecovering?'<span class="pill y" title="先放行一次恢复探测，成功后恢复自动推送">恢复探测中</span>':''
     const status=p.checking?`<span class="status-chip"><span class="dot"></span>后台检测中</span>`:p.ok
       ?`<span class="status-chip ok"><span class="dot"></span>正常</span>`
       :`<span class="status-chip err" title="${esc(p.error||'不可达')}"><span class="dot"></span>${esc((p.error||'不可达').slice(0,20))}</span>`
@@ -2287,11 +2287,17 @@ async function refreshConfigBackups(){
 set('btnCfgRollback', b=>b.onclick=async()=>{
   const name=$('cfgBackupSelect')?.value
   if(!name)return toast('请先选择配置备份',false)
-  if(!await confirmAction(`将当前配置回滚到「${name}」，当前配置会先自动备份。继续？`,{title:'回滚配置',confirmText:'回滚并重载',danger:true}))return
   b.disabled=true
-  try{await post('api/config/rollback',{name});toast('配置已回滚并立即生效');await refreshConfigBackups()}
-  catch(e){toast('回滚失败：'+e.message,false)}
-  b.disabled=false
+  try{
+    const res=await fetch('api/config/backups/preview?name='+encodeURIComponent(name),{cache:'no-store'})
+    const preview=await res.json()
+    if(!res.ok||!Array.isArray(preview.changes)||!preview.fingerprint||!preview.currentFingerprint)throw new Error(preview.error||'无法预览备份')
+    const changes=preview.changes.map(x=>`${x.field}：${x.before} → ${x.after}`).join('\n')||'配置内容一致，无设置变化。'
+    if(!await confirmAction(`将回滚到「${name}」：\n\n${changes}\n\n当前配置会先自动备份，凭据内容始终隐藏。继续？`,{title:'预览配置回滚',confirmText:'回滚并重载',danger:true}))return
+    await post('api/config/rollback',{name,expectedFingerprint:preview.fingerprint,expectedCurrentFingerprint:preview.currentFingerprint})
+    toast('配置已回滚并立即生效');lastBackupAt=0;await refreshConfigBackups()
+  }catch(e){toast('回滚失败：'+e.message,false)}
+  finally{b.disabled=false}
 })
 
 /* ---------- 导出诊断包（脱敏：不含面板访问 Code） ---------- */

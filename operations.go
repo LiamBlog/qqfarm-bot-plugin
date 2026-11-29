@@ -48,18 +48,21 @@ type PushTask struct {
 	CreatedAt   int64  `json:"created_at"`
 	UpdatedAt   int64  `json:"updated_at"`
 	NextAt      int64  `json:"next_at,omitempty"`
+	Failovers   int    `json:"failovers,omitempty"`
 	cancel      chan struct{}
 }
 type Operations struct {
 	revision      uint64
 	mu            sync.Mutex
 	saveMu        sync.Mutex
+	workers       sync.WaitGroup
 	routing       Routing
 	daily         map[string]DailyCount
 	tasks         []*PushTask
 	sem           chan struct{}
 	slotMu        sync.Mutex
 	maxConcurrent int
+	panelSlots    map[string]*panelQueue
 	path          string
 	bridge        *Bridge
 }
@@ -242,6 +245,14 @@ func (o *Operations) SetRouting(r Routing) error {
 	return nil
 }
 func (o *Operations) Targets(bot Bot, automatic bool) []string {
+	targets := o.candidateTargets(bot, automatic)
+	if automatic && normalizePanelStrategy(o.bridge.cfg.Get().PanelStrategy) != "broadcast" && len(targets) > 1 {
+		return targets[:1]
+	}
+	return targets
+}
+
+func (o *Operations) candidateTargets(bot Bot, automatic bool) []string {
 	r := o.Routing()
 	p := r.Accounts[accountKey(bot.SelfID, bot.ProtocolID)]
 	if automatic && p.Paused {
@@ -325,12 +336,13 @@ func (o *Operations) Targets(bot Bot, automatic bool) []string {
 			return 0
 		})
 	}
+	healthy := make([]string, 0, len(candidates))
 	for _, c := range candidates {
 		if !o.bridge.PanelCircuitOpen(c.base) {
-			return []string{c.base}
+			healthy = append(healthy, c.base)
 		}
 	}
-	return nil
+	return healthy
 }
 
 func (o *Operations) AutoAllowed(bot Bot, base string) bool {
@@ -408,9 +420,10 @@ func (o *Operations) Enqueue(bot Bot, base, source string, delay time.Duration) 
 	if label == "" {
 		return "", errors.New("目标面板已移除，请重新选择")
 	}
+	primaryBackup := source == "automatic" && normalizePanelStrategy(o.bridge.cfg.Get().PanelStrategy) == "primary_backup"
 	o.mu.Lock()
 	for _, t := range o.tasks {
-		if t.SelfID == bot.SelfID && t.ProtocolID == bot.ProtocolID && t.PanelURL == base && taskActive(t.Status) {
+		if t.SelfID == bot.SelfID && t.ProtocolID == bot.ProtocolID && (t.PanelURL == base || primaryBackup && t.Source == "automatic") && taskActive(t.Status) {
 			id := t.ID
 			o.mu.Unlock()
 			return id, nil
@@ -439,7 +452,8 @@ func (o *Operations) Enqueue(bot Bot, base, source string, delay time.Duration) 
 	}
 	o.mu.Unlock()
 	o.saveLogged()
-	go o.run(t, delay)
+	o.workers.Add(1)
+	go func() { defer o.workers.Done(); o.run(t, delay) }()
 	return t.ID, nil
 }
 func (o *Operations) setTask(t *PushTask, status, stage, reason string, next int64) {
@@ -476,7 +490,16 @@ func (o *Operations) wait(t *PushTask, d time.Duration) bool {
 func (o *Operations) run(t *PushTask, delay time.Duration) {
 	acquired := false
 	operationHeld := false
+	var releaseProbe, releasePanelSlot func()
+	failed := map[string]bool{}
+	fastFailover := false
 	defer func() {
+		if releasePanelSlot != nil {
+			releasePanelSlot()
+		}
+		if releaseProbe != nil {
+			releaseProbe()
+		}
 		if operationHeld {
 			o.bridge.cfg.operationMu.RUnlock()
 		}
@@ -490,7 +513,31 @@ func (o *Operations) run(t *PushTask, delay time.Duration) {
 	}()
 	waits := []time.Duration{delay, 30 * time.Second, 2 * time.Minute, 5 * time.Minute}
 	for attempt, wait := range waits {
+		if fastFailover {
+			wait = 0
+		} else if attempt > 0 {
+			wait = retryDelay(wait)
+		}
+		fastFailover = false
 		if !o.wait(t, wait) {
+			return
+		}
+		bot := Bot{SelfID: t.SelfID, ProtocolID: t.ProtocolID, Nickname: t.Nickname}
+		if t.Source == "automatic" {
+			if !o.automaticTaskAllowed(bot, t.PanelURL, len(failed) > 0) {
+				o.setTask(t, "cancelled", "自动推送已暂停、路由已变更或目标熔断", "", 0)
+				return
+			}
+			var allowed bool
+			releaseProbe, allowed = o.bridge.acquirePanelCircuit(t.PanelURL, t.cancel)
+			if !allowed {
+				o.setTask(t, "cancelled", "目标面板熔断，等待下一轮自动推送", "", 0)
+				return
+			}
+		}
+		var slotOK bool
+		releasePanelSlot, slotOK = o.acquirePanelSlot(t.PanelURL, t.cancel)
+		if !slotOK {
 			return
 		}
 		if !o.acquire(t.cancel) {
@@ -511,8 +558,7 @@ func (o *Operations) run(t *PushTask, delay time.Duration) {
 		t.UpdatedAt = time.Now().UnixMilli()
 		o.mu.Unlock()
 		o.saveLogged()
-		bot := Bot{SelfID: t.SelfID, ProtocolID: t.ProtocolID, Nickname: t.Nickname}
-		if t.Source == "automatic" && (!o.bridge.cfg.Get().Enabled || !o.AutoAllowed(bot, t.PanelURL)) {
+		if t.Source == "automatic" && !o.automaticTaskAllowed(bot, t.PanelURL, len(failed) > 0) {
 			o.release()
 			acquired = false
 			o.setTask(t, "cancelled", "自动推送已暂停或路由已变更", "", 0)
@@ -521,6 +567,10 @@ func (o *Operations) run(t *PushTask, delay time.Duration) {
 		// Resolve identity under the same guard used by configuration writes, so a reorder cannot retarget an in-flight request.
 		o.bridge.cfg.operationMu.RLock()
 		operationHeld = true
+		if t.Source == "automatic" && !o.automaticTaskAllowed(bot, t.PanelURL, len(failed) > 0) {
+			o.setTask(t, "cancelled", "自动推送已暂停或路由已变更", "", 0)
+			return
+		}
 		index := -1
 		for i, p := range o.bridge.Panels() {
 			if p.BaseURL == t.PanelURL {
@@ -537,6 +587,14 @@ func (o *Operations) run(t *PushTask, delay time.Duration) {
 			return
 		}
 		res, err := o.bridge.pushAccountTracked(bot, index)
+		if releasePanelSlot != nil {
+			releasePanelSlot()
+			releasePanelSlot = nil
+		}
+		if releaseProbe != nil {
+			releaseProbe()
+			releaseProbe = nil
+		}
 		o.bridge.cfg.operationMu.RUnlock()
 		operationHeld = false
 		o.release()
@@ -549,9 +607,14 @@ func (o *Operations) run(t *PushTask, delay time.Duration) {
 			o.setTask(t, status, stage, "", 0)
 			return
 		}
-		if isUncertainWrite(err) {
+		if isUncertainWrite(err) || res != nil {
 			o.setTask(t, "interrupted", "远端结果不确定，请核实后再重试", err.Error(), 0)
 			return
+		}
+		failed[t.PanelURL] = true
+		if attempt < len(waits)-1 && o.failoverTask(t, bot, failed) {
+			fastFailover = true
+			continue
 		}
 		if o.bridge.authBlockedMessage(index) != "" || attempt == len(waits)-1 {
 			o.setTask(t, "failed", "请检查凭据或连接", err.Error(), 0)
@@ -562,21 +625,21 @@ func (o *Operations) run(t *PushTask, delay time.Duration) {
 }
 func (o *Operations) Cancel(id string) error {
 	o.mu.Lock()
-	defer o.mu.Unlock()
 	for _, t := range o.tasks {
-		if t.ID == id {
-			if t.Status != "queued" && t.Status != "retry_wait" {
-				return errors.New("只能取消尚未执行的任务；运行中的远端操作不能撤销")
-			}
-			t.Status = "cancelled"
-			t.Stage = "已取消后续执行"
-			t.NextAt = 0
-			t.UpdatedAt = time.Now().UnixMilli()
-			close(t.cancel)
-			go o.saveLogged()
-			return nil
+		if t.ID != id {
+			continue
 		}
+		if t.Status != "queued" && t.Status != "retry_wait" {
+			o.mu.Unlock()
+			return errors.New("只能取消尚未执行的任务；运行中的远端操作不能撤销")
+		}
+		t.Status, t.Stage, t.NextAt, t.UpdatedAt = "cancelled", "已取消后续执行", 0, time.Now().UnixMilli()
+		close(t.cancel)
+		o.mu.Unlock()
+		o.saveLogged()
+		return nil
 	}
+	o.mu.Unlock()
 	return errors.New("任务不存在")
 }
 func (o *Operations) Retry(id string) (string, error) {

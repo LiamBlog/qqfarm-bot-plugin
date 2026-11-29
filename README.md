@@ -6,6 +6,14 @@
 
 ## 版本记录
 
+### 3.15.0 · 2026-11-29
+
+- 主备自动任务遇到明确失败时在当前账号／分组路由内立即切换备用面板；不确定写入、已写入但启动失败及手动指定目标不会自动改投。
+- 熔断冷却到期后仅放行一次恢复探测；后台状态读取与自动推送共享探测，成功后恢复流量，失败后重新冷却，手动检测仍可用。
+- 重试间隔加入 ±20% 随机错峰；单面板任务并发上限为 2，等待该面板不会占用全局并发；主备自动任务按账号去重，取消任务同步落盘。
+- 配置回滚先展示脱敏差异，并校验备份与当前配置指纹；预览后配置变化会拒绝回滚，防止覆盖并发更新。
+- 新增通用部署工具 `tools/deploy.mjs`，默认只检查；支持包校验、部署锁、断点状态、超时后查询实际版本、原版本恢复及数据保留验证。用法见 [部署说明](docs/DEPLOYMENT.md)。
+
 ### 3.14.0 · 2026-11-28
 - 面板可单独暂停／恢复自动推送；自动策略会跳过暂停目标，手动检测和推送仍可使用。
 - 支持广播、主备、首个可用三种多面板自动推送策略，并可配置面板优先级、熔断阈值和冷却时间；广播推送也会跳过熔断目标。
@@ -158,22 +166,22 @@
 ## 构建
 
 ```bash
-bash build.sh                 # 默认版本 3.14.0，一次生成三个平台的 TAR.GZ 插件包
-bash build.sh 3.14.0 all       # Linux amd64 + Linux arm64 + Windows amd64
-bash build.sh 3.14.0 linux     # 仅 Linux 双架构
-bash build.sh 3.14.0 windows   # 仅 Windows amd64（bin/qqfarm-bot.exe）
-# 单平台：bash build.sh 3.14.0 amd64
+bash build.sh                 # 默认版本 3.15.0，一次生成三个平台的 TAR.GZ 插件包
+bash build.sh 3.15.0 all       # Linux amd64 + Linux arm64 + Windows amd64
+bash build.sh 3.15.0 linux     # 仅 Linux 双架构
+bash build.sh 3.15.0 windows   # 仅 Windows amd64（bin/qqfarm-bot.exe）
+# 单平台：bash build.sh 3.15.0 amd64
 ```
 
 构建要求：Go 1.25+、Bash，以及 `tar`、`gzip`、`sha256sum` 等常用命令。`CGO_ENABLED=0`（脚本已设置）；Linux 产物为静态链接 ELF，不依赖容器 glibc；Windows 产物为 PE 可执行文件。
 
 默认在 `dist/` 生成以下三个可导入插件包，每个包另附同名 `.tar.gz.sha256` 校验文件：
 
-| 平台 | 插件包（以 3.14.0 为例） |
+| 平台 | 插件包（以 3.15.0 为例） |
 | --- | --- |
-| Linux amd64 | `qqfarm-bot-ipc-plugin-linux-amd64-3.14.0.tar.gz` |
-| Linux arm64 | `qqfarm-bot-ipc-plugin-linux-arm64-3.14.0.tar.gz` |
-| Windows amd64 | `qqfarm-bot-ipc-plugin-windows-amd64-3.14.0.tar.gz` |
+| Linux amd64 | `qqfarm-bot-ipc-plugin-linux-amd64-3.15.0.tar.gz` |
+| Linux arm64 | `qqfarm-bot-ipc-plugin-linux-arm64-3.15.0.tar.gz` |
+| Windows amd64 | `qqfarm-bot-ipc-plugin-windows-amd64-3.15.0.tar.gz` |
 
 三个包均将 `mengka-plugin.json` 放在压缩包根目录，入口位于 `bin/`；Linux 入口保留执行权限。Windows 包要求萌卡 NT 3.0.7 或更高版本。GitHub Release 同样直接提供这三个 `.tar.gz` 插件包及校验文件。
 
@@ -194,7 +202,7 @@ node test/ipc-host.mjs
 
 ## 安装
 
-框架管理端 → 插件 → 导入 `dist/qqfarm-bot-ipc-plugin-linux-amd64-3.14.0.tar.gz`。插件 ID 未变，导入后会替换原实例，数据目录 `/data` 保留。
+框架管理端 → 插件 → 导入 `dist/qqfarm-bot-ipc-plugin-linux-amd64-3.15.0.tar.gz`。插件 ID 未变，导入后会替换原实例，数据目录 `/data` 保留。
 
 ## 卸载/回滚
 
@@ -218,7 +226,7 @@ node test/ipc-host.mjs
 go vet ./...
 go test ./...
 # 有 C 编译器的环境运行：go test -race ./...
-bash build.sh 3.14.0 amd64
+bash build.sh 3.15.0 amd64
 node test/ipc-host.mjs
 # UI 测试依赖仅用于开发，Linux/CI 使用 Chromium
 npm install --no-save playwright@1.62.1

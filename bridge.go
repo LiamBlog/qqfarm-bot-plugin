@@ -51,12 +51,14 @@ func (b Bot) isAndroid() bool {
 }
 
 type panelCircuit struct {
-	Failures    int
-	OpenedUntil int64
-	LastError   string
-	LastSuccess int64
-	LastFailure int64
-	LastLatency int64
+	Failures      int
+	OpenedUntil   int64
+	LastError     string
+	LastSuccess   int64
+	LastFailure   int64
+	LastLatency   int64
+	ProbeInFlight bool
+	ProbeID       uint64
 }
 
 type Activity struct {
@@ -617,7 +619,9 @@ func (b *Bridge) PushAccount(bot Bot, index int) (map[string]any, error) {
 func (b *Bridge) pushAccountTracked(bot Bot, index int) (map[string]any, error) {
 	started := time.Now()
 	res, err := b.pushAccount(bot, index)
-	b.recordPanelCircuit(index, err, time.Since(started))
+	if res["busy"] != true {
+		b.recordPanelCircuit(index, err, time.Since(started))
+	}
 	if b.ops != nil {
 		b.ops.Record(bot, index, res, err)
 		if err == nil && res["busy"] != true {
@@ -928,14 +932,7 @@ func (b *Bridge) PanelCircuitOpen(baseURL string) bool {
 	b.circuitMu.Lock()
 	defer b.circuitMu.Unlock()
 	h := b.circuits[baseURL]
-	if h.OpenedUntil == 0 || time.Now().UnixMilli() >= h.OpenedUntil {
-		if h.OpenedUntil != 0 {
-			h.OpenedUntil = 0
-			b.circuits[baseURL] = h
-		}
-		return false
-	}
-	return true
+	return h.OpenedUntil > time.Now().UnixMilli()
 }
 
 func (b *Bridge) panelCircuitInfo(baseURL string) panelCircuit {
@@ -961,8 +958,9 @@ func (b *Bridge) recordPanelCircuit(index int, err error, latency time.Duration)
 	h := b.circuits[base]
 	h.LastLatency = latency.Milliseconds()
 	if err == nil {
-		wasOpen := h.OpenedUntil > now
+		wasOpen := h.OpenedUntil != 0
 		h.Failures, h.OpenedUntil, h.LastError, h.LastSuccess = 0, 0, "", now
+		h.ProbeInFlight = false
 		b.circuits[base] = h
 		b.circuitMu.Unlock()
 		if wasOpen {
@@ -972,6 +970,7 @@ func (b *Bridge) recordPanelCircuit(index int, err error, latency time.Duration)
 		return false
 	}
 	h.Failures++
+	h.ProbeInFlight = false
 	h.LastFailure = now
 	h.LastError = b.redact(err.Error())
 	if h.Failures >= limit && h.OpenedUntil <= now {
@@ -1133,6 +1132,7 @@ func (b *Bridge) TestPanel(index int) (map[string]any, error) {
 	}
 	started := time.Now()
 	list, err := b.farmFetchForce(index, http.MethodGet, "/api/accounts", nil)
+	b.recordPanelCircuit(index, err, time.Since(started))
 	if err != nil {
 		return nil, err
 	}
@@ -1149,7 +1149,6 @@ func (b *Bridge) TestPanel(index int) (map[string]any, error) {
 		}
 	}
 	latency := time.Since(started)
-	b.recordPanelCircuit(index, nil, latency)
 	return map[string]any{
 		"panel": panels[index].Label, "ok": true, "accounts": accounts, "running": running,
 		"ms": latency.Milliseconds(), "warning": b.panelWarning(panels[index].BaseURL),
@@ -1188,9 +1187,8 @@ func (b *Bridge) PanelStatusEach(publish func(int, map[string]any)) []map[string
 				"warning": b.panelWarning(panel.BaseURL), "accounts": []any{},
 			}
 			started := time.Now()
-			list, err := b.farmFetch(i, http.MethodGet, "/api/accounts", nil)
+			list, err := b.fetchPanelStatus(i, panel.BaseURL)
 			latency := time.Since(started)
-			b.recordPanelCircuit(i, err, latency)
 			if err != nil {
 				item["error"] = err.Error()
 			} else {
@@ -1252,6 +1250,7 @@ func (b *Bridge) PanelStatusEach(publish func(int, map[string]any)) []map[string
 			item["circuitFailures"] = circuit.Failures
 			item["circuitOpen"] = circuit.OpenedUntil > time.Now().UnixMilli()
 			item["circuitUntil"] = circuit.OpenedUntil
+			item["circuitRecovering"] = circuit.OpenedUntil != 0 && circuit.OpenedUntil <= time.Now().UnixMilli()
 			item["lastError"] = circuit.LastError
 			item["lastSuccessAt"] = circuit.LastSuccess
 			item["lastLatencyMs"] = circuit.LastLatency

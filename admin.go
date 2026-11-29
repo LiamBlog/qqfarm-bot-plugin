@@ -352,6 +352,17 @@ func (a *Admin) serve(w http.ResponseWriter, r *http.Request, allowCORS bool) {
 		jsonOut(200, map[string]any{"backups": listConfigBackups(a.cfg.Path)})
 		return
 
+	case r.URL.Path == "/api/config/backups/preview" && r.Method == http.MethodGet:
+		name := strings.TrimSpace(r.URL.Query().Get("name"))
+		farm, err := readConfigBackup(a.cfg.Path, name)
+		if err != nil || len(farm.Panels) == 0 || len(farm.Panels) > 8 {
+			jsonOut(400, map[string]any{"error": "无法预览该配置备份"})
+			return
+		}
+		current := a.cfg.Get()
+		jsonOut(200, map[string]any{"name": name, "fingerprint": farmFingerprint(farm), "currentFingerprint": farmFingerprint(current), "changes": previewConfigChanges(current, farm)})
+		return
+
 	case r.URL.Path == "/api/config/rollback" && r.Method == http.MethodPost:
 		body := readBody()
 		name, _ := body["name"].(string)
@@ -364,7 +375,20 @@ func (a *Admin) serve(w http.ResponseWriter, r *http.Request, allowCORS bool) {
 			jsonOut(400, map[string]any{"error": "备份中的面板数量需在 1–8 个之间"})
 			return
 		}
-		if err := a.cfg.Set(farm); err != nil {
+		if expected, _ := body["expectedFingerprint"].(string); expected != "" && expected != farmFingerprint(farm) {
+			jsonOut(409, map[string]any{"error": "备份内容已变化，请重新预览后再回滚"})
+			return
+		}
+		if expected, _ := body["expectedCurrentFingerprint"].(string); expected != "" && expected != farmFingerprint(a.cfg.Get()) {
+			jsonOut(409, map[string]any{"error": "当前配置已变化，请重新预览后再回滚"})
+			return
+		}
+		expectedCurrent, _ := body["expectedCurrentFingerprint"].(string)
+		if err := a.cfg.SetIfUnchanged(farm, expectedCurrent); err != nil {
+			if err == errConfigChanged {
+				jsonOut(409, map[string]any{"error": err.Error()})
+				return
+			}
 			jsonOut(500, map[string]any{"error": "回滚保存失败"})
 			return
 		}
