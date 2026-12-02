@@ -324,6 +324,7 @@ func TestAutomaticTaskHonorsPauseBeforeExecution(t *testing.T) {
 	<-b.ops.sem
 	<-b.ops.sem
 	awaitTask(t, b.ops, id, "cancelled")
+	b.ops.workers.Wait()
 	if b.ops.Stats()["todayAttempts"] != 0 {
 		t.Fatal("paused automatic task executed")
 	}
