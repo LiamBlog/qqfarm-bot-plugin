@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const {once} = require('node:events');
 const {chromium} = require('playwright');
 const repo = path.resolve(__dirname, '..');
 const out = process.env.QQFARM_UI_DETAILS_OUTPUT || path.join(repo, 'test-results', 'ui-details');
@@ -38,13 +39,15 @@ async function settleFrames(p) { await p.evaluate(() => new Promise(resolve => r
       }, 250);
       if (url.pathname === '/api/config/backups') return send(200, {backups: backupRows});
       if (url.pathname === '/api/config/backups/preview') return send(200, {name:url.searchParams.get('name'),fingerprint:'backup-fingerprint',currentFingerprint:'current-fingerprint',changes:[{field:'刷新间隔',before:'45',after:'60'}]});
-      if (url.pathname === '/api/config/export') return setTimeout(()=>send(200,{version:'test',farm:{enabled:state.config.enabled,panels:state.config.panels.map(p=>({label:p.label,baseUrl:p.baseUrl,hasToken:!!p.hasToken}))}}),250);
-      if (url.pathname === '/api/config/import') return setTimeout(()=>{
+      if (url.pathname === '/api/config/export') return server.emit('config-export', () => {
+        send(200, {version: 'test', farm: {enabled: state.config.enabled, panels: state.config.panels.map(p => ({label: p.label, baseUrl: p.baseUrl, hasToken: !!p.hasToken}))}});
+      });
+      if (url.pathname === '/api/config/import') return server.emit('config-import', () => {
         if(configImportFails)return send(500,{error:'模拟配置导入失败'});
         Object.assign(state.config,body.farm);
         state.config.panels=body.farm.panels.map(p=>({...p,hasToken:!!p.token||!!p.hasToken,hasCode:!!p.accessCode||!!p.hasCode,hasPassword:!!p.password||!!p.hasPassword}));
         send(200,{ok:true,state});
-      },250);
+      });
       if (url.pathname === '/api/config/rollback') return setTimeout(()=>{
         state.config.refreshMinutes=60;state.config.enabled=true;
         send(200,{ok:true,state});
@@ -190,12 +193,16 @@ async function settleFrames(p) { await p.evaluate(() => new Promise(resolve => r
   assert((await page.locator('#actionConfirmMessage').textContent()).includes('未保存的设置'));
   await page.locator('#actionConfirmCancel').click();await page.waitForFunction(()=>!configRestoring);
   assert.equal(count('/api/config/import'),beforeImport);assert.equal(await page.locator('#f_repairMinutes').inputValue(),'42');
-  await page.locator('#cfgFile').setInputFiles(importFile);await page.locator('#actionConfirmAccept').click();
-  await page.waitForFunction(()=>configRestoring);
-  assert.equal(await page.locator('#f_enabled').isDisabled(),true,'settings must be locked during config replacement');
-  await page.evaluate(()=>document.querySelector('#btnCfgImport').onclick());
-  assert.equal(count('/api/config/import'),beforeImport+1,'config import must not be repeated while pending');
-  await page.waitForFunction(()=>!configRestoring);
+  await page.locator('#cfgFile').setInputFiles(importFile);
+  const [[finishImport]] = await Promise.all([
+    once(server, 'config-import', {signal: AbortSignal.timeout(10000)}),
+    page.locator('#actionConfirmAccept').click(),
+  ]);
+  assert.equal(await page.locator('#f_enabled').isDisabled(), true, 'settings must be locked during config replacement');
+  await page.evaluate(() => document.querySelector('#btnCfgImport').onclick());
+  finishImport();
+  await page.waitForFunction(() => !configRestoring);
+  assert.equal(count('/api/config/import'), beforeImport + 1, 'config import must not be repeated while pending');
   assert.equal(state.config.enabled,false);assert.equal(await page.locator('#f_enabled').isChecked(),false);
   assert.equal(await page.locator('#f_refreshMinutes').inputValue(),'7');assert.equal(await page.locator('#f_repairMinutes').inputValue(),'45');
   assert.equal(await page.evaluate(()=>settingsDirty),false,'import must clear replaced draft');
@@ -213,13 +220,19 @@ async function settleFrames(p) { await p.evaluate(() => new Promise(resolve => r
   checks.push('import rejects diagnostics, malformed JSON and oversized files before submission');
 
   await page.locator('#f_maxConcurrent').fill('4');
-  const beforeConfigExport=count('/api/config/export'),downloadPromise=page.waitForEvent('download');
-  await page.locator('#btnCfgExport').click();await page.waitForFunction(()=>configExporting);
-  assert.equal(await page.locator('#btnCfgExport').getAttribute('aria-busy'),'true');
-  await page.evaluate(()=>document.querySelector('#btnCfgExport').onclick());
-  assert.equal(count('/api/config/export'),beforeConfigExport+1,'config export must not be repeated while pending');
-  const configDownload=await downloadPromise;assert.equal(configDownload.suggestedFilename(),'qqfarm-bot-config.json');
-  await page.waitForFunction(()=>!configExporting);
+  const beforeConfigExport = count('/api/config/export');
+  const [[finishExport]] = await Promise.all([
+    once(server, 'config-export', {signal: AbortSignal.timeout(10000)}),
+    page.locator('#btnCfgExport').click(),
+  ]);
+  assert.equal(await page.locator('#btnCfgExport').getAttribute('aria-busy'), 'true');
+  await page.evaluate(() => { void document.querySelector('#btnCfgExport').onclick(); });
+  const downloadPromise = page.waitForEvent('download');
+  finishExport();
+  const configDownload = await downloadPromise;
+  assert.equal(configDownload.suggestedFilename(), 'qqfarm-bot-config.json');
+  await page.waitForFunction(() => !configExporting);
+  assert.equal(count('/api/config/export'), beforeConfigExport + 1, 'config export must not be repeated while pending');
   assert((await page.locator('#toastMsg').textContent()).includes('未保存的修改未包含'));
   checks.push('config export prevents duplicate downloads and clarifies saved snapshot');
 
