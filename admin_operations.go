@@ -10,7 +10,7 @@ import (
 
 // serveOperations is called only after the existing managed-token/origin gate.
 func (a *Admin) serveOperations(w http.ResponseWriter, r *http.Request) bool {
-	known := map[string]bool{"/api/tasks": true, "/api/tasks/cancel": true, "/api/tasks/retry": true, "/api/routing": true, "/api/history": true, "/api/history/export": true, "/api/setup/probe": true}
+	known := map[string]bool{"/api/tasks": true, "/api/tasks/cancel": true, "/api/tasks/retry": true, "/api/tasks/clear": true, "/api/routing": true, "/api/history": true, "/api/history/export": true, "/api/setup/probe": true}
 	if !known[r.URL.Path] {
 		return false
 	}
@@ -117,6 +117,14 @@ func (a *Admin) serveOperations(w http.ResponseWriter, r *http.Request) bool {
 			}
 		}
 		out(200, map[string]any{"ok": true, "ids": ids, "tasks": a.bridge.ops.Tasks()})
+	case "/api/tasks/clear":
+		removed, err := a.bridge.ops.ClearTasks()
+		if err != nil {
+			logf("任务日志清理失败：%v", err)
+			out(http.StatusInternalServerError, map[string]any{"error": "任务日志清理失败，请稍后重试"})
+		} else {
+			out(200, map[string]any{"ok": true, "removed": removed, "tasks": a.bridge.ops.Tasks(), "task_summary": a.bridge.ops.Summary()})
+		}
 	case "/api/tasks/cancel":
 		if err := a.bridge.ops.Cancel(body.ID); err != nil {
 			fail(err)

@@ -49,8 +49,12 @@ jobs:
           QQFARM_UI_SPEED_OUTPUT: test-results/ui-speed
           QQFARM_UI_ADAPTIVE_OUTPUT: test-results/ui-adaptive
           QQFARM_UI_FINAL_OUTPUT: test-results/ui-release
+          QQFARM_UI_TASK_CLEAR_OUTPUT: test-results/ui-task-clear
+          QQFARM_UI_DETAILS_OUTPUT: test-results/ui-details
         run: |
           node test/ui-regression.cjs
+          node test/ui-task-clear.cjs
+          node test/ui-details.cjs
           node test/ui-bugs.cjs
           node test/ui-performance.cjs
           node test/ui-speed.cjs
@@ -67,6 +71,8 @@ jobs:
             test-results/ui-speed
             test-results/ui-adaptive
             test-results/ui-release
+            test-results/ui-task-clear
+            test-results/ui-details
           if-no-files-found: ignore
 
   package:

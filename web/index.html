@@ -952,8 +952,8 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
     <div class="card">
       <div class="card-head">
         <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>推送设置
-          <span class="faint" id="cfgSummary"></span>
         </h2>
+        <span class="faint" id="cfgSummary"></span>
       </div>
       <form class="form" id="cfg" onsubmit="return false">
         <fieldset class="settings-group">
@@ -963,7 +963,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
           <label for="f_pushOnLogin">上线自动推送</label>
           <span class="switch"><input type="checkbox" id="f_pushOnLogin"><i></i></span>
           <label for="f_refreshMinutes">定时刷新（分钟）</label>
-          <div class="field"><input type="number" id="f_refreshMinutes" min="0" step="5"><small>每 N 分钟重推一次；会重启运行中的会话，建议保持 0（低于 5 分钟按 5 分钟计）</small></div>
+          <div class="field"><input type="number" id="f_refreshMinutes" min="0" step="1"><small>每 N 分钟重推一次；会重启运行中的会话，建议保持 0（低于 5 分钟按 5 分钟计）</small></div>
         </fieldset>
         <fieldset class="settings-group">
           <legend>高级设置 · 巡检与保鲜</legend>
@@ -1001,7 +1001,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
       <div class="faint settings-instance">实例 <code id="fInstanceId">–</code> · 数据目录 <code id="fDataPath">–</code></div>
       <div class="hint-row">
         <button class="mini-btn" id="btnExport" type="button" title="导出状态快照（不含面板凭据与账号 Code），便于反馈问题">导出诊断包</button>
-        <button class="mini-btn" id="btnCfgExport" type="button" title="导出推送配置（不含访问 Code）">导出配置</button>
+        <button class="mini-btn" id="btnCfgExport" type="button" title="导出已保存的推送配置（不含访问 Code、管理员密码和 Token）">导出配置</button>
         <button class="mini-btn" id="btnCfgImport" type="button" title="从 JSON 导入推送配置">导入配置</button>
         <select class="mini-btn" id="cfgBackupSelect" aria-label="选择配置备份"><option value="">选择配置备份</option></select>
         <button class="mini-btn danger" id="btnCfgRollback" type="button" title="恢复选中的配置备份">回滚配置</button>
@@ -1129,6 +1129,7 @@ set('btnTheme', b => b.onclick = () => {
 const TAB_KEY = 'mengka-admin-tab'
 function showTab(name) {
   const TAB_TITLES = { accounts: '账号管理', panels: '面板管理', activity: '推送动态', settings: '设置' }
+  if(!Object.hasOwn(TAB_TITLES,name)) name='accounts'
   const TAB_SUBS = {
     accounts: '萌卡账号总览、在线状态与批量推送',
     panels: '多面板接入、账号映射与推送目标',
@@ -2212,6 +2213,7 @@ function refreshSeconds(s,failures=0){
 }
 async function load(){
  if(LOAD_PROMISE)return LOAD_PROMISE
+ if(configRestoring)return
  LOAD_PROMISE=(async()=>{try{
   let j;const initial=window.__adminInitialState;delete window.__adminInitialState
   if(initial){const result=await initial;if(result.error)throw Error(result.error);j=result.data}
@@ -2222,6 +2224,7 @@ async function load(){
 }
 setInterval(()=>{
  if(document.hidden){set('countdown',e=>e.textContent='后台已暂停刷新');return}
+ if(configRestoring){set('countdown',e=>e.textContent='正在处理配置…');return}
  if(!LOAD_PROMISE){SECONDS--;if(SECONDS<=0)load()}
  set('countdown',e=>e.textContent=BUSY?'推送中…':LOAD_PROMISE?'正在刷新…':SECONDS+'s 后刷新')
 },1000)
@@ -2273,61 +2276,81 @@ set('saveRow', row=>{
   form.addEventListener('change', mark)
 })
 
-let lastBackupAt=0, backupLoading=false
-async function refreshConfigBackups(){
-  const sel=$('cfgBackupSelect'); if(!sel||backupLoading||Date.now()-lastBackupAt<30000)return
-  backupLoading=true
-  try{
-    const res=await fetch('api/config/backups',{cache:'no-store'}); const j=await res.json()
-    const list=Array.isArray(j.backups)?j.backups:[]
-    sel.innerHTML='<option value="">选择配置备份</option>'+list.map(x=>`<option value="${esc(x.name)}">${esc(x.name)} · ${Math.max(0,Math.round(Number(x.bytes||0)/1024))} KB</option>`).join('')
-  }catch{ sel.innerHTML='<option value="">备份读取失败</option>' }
-  finally{backupLoading=false;lastBackupAt=Date.now()}
+let lastBackupAt=0, backupLoading=null
+async function refreshConfigBackups(force=false){
+  const sel=$('cfgBackupSelect');if(!sel)return
+  if(backupLoading){await backupLoading;if(!force)return}
+  if(!force&&Date.now()-lastBackupAt<30000)return
+  backupLoading=(async()=>{
+    try{
+      const j=await api('api/config/backups')
+      if(!Array.isArray(j.backups))throw Error('备份列表格式异常')
+      const selected=sel.value,list=j.backups
+      sel.innerHTML='<option value="">'+(list.length?'选择配置备份':'暂无配置备份')+'</option>'+list.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+' · '+Math.max(0,Math.round(Number(x.bytes||0)/1024))+' KB</option>').join('')
+      if(list.some(x=>x.name===selected))sel.value=selected
+      sel.title='选择要恢复的配置备份'
+    }catch(e){
+      if(![...sel.options].some(o=>o.value))sel.innerHTML='<option value="">备份读取失败，请稍后重试</option>'
+      sel.title='备份读取失败：'+e.message
+    }finally{backupLoading=null;lastBackupAt=Date.now()}
+  })()
+  return backupLoading
 }
 set('btnCfgRollback', b=>b.onclick=async()=>{
+  if(configRestoring||settingsSaving)return
   const name=$('cfgBackupSelect')?.value
   if(!name)return toast('请先选择配置备份',false)
-  b.disabled=true
+  const finish=beginConfigRestore(b,'读取备份…')
   try{
-    const res=await fetch('api/config/backups/preview?name='+encodeURIComponent(name),{cache:'no-store'})
-    const preview=await res.json()
-    if(!res.ok||!Array.isArray(preview.changes)||!preview.fingerprint||!preview.currentFingerprint)throw new Error(preview.error||'无法预览备份')
-    const changes=preview.changes.map(x=>`${x.field}：${x.before} → ${x.after}`).join('\n')||'配置内容一致，无设置变化。'
-    if(!await confirmAction(`将回滚到「${name}」：\n\n${changes}\n\n当前配置会先自动备份，凭据内容始终隐藏。继续？`,{title:'预览配置回滚',confirmText:'回滚并重载',danger:true}))return
-    await post('api/config/rollback',{name,expectedFingerprint:preview.fingerprint,expectedCurrentFingerprint:preview.currentFingerprint})
-    toast('配置已回滚并立即生效');lastBackupAt=0;await refreshConfigBackups()
+    const preview=await api('api/config/backups/preview?name='+encodeURIComponent(name))
+    if(!Array.isArray(preview.changes)||!preview.fingerprint||!preview.currentFingerprint)throw Error('无法预览备份')
+    const changes=preview.changes.map(x=>x.field+'：'+x.before+' → '+x.after).join('\n')||'配置内容一致，无设置变化。'
+    b.textContent='等待确认…'
+    if(!await confirmAction('将回滚到「'+name+'」：\n\n'+changes+'\n\n'+configDraftNotice()+'当前配置会先自动备份，凭据内容始终隐藏。继续？',{title:'预览配置回滚',confirmText:'回滚并重载',danger:true}))return
+    b.textContent='回滚中…'
+    await restoreConfig('api/config/rollback',{name,expectedFingerprint:preview.fingerprint,expectedCurrentFingerprint:preview.currentFingerprint})
+    toast('配置已回滚并立即生效');void refreshConfigBackups(true)
   }catch(e){toast('回滚失败：'+e.message,false)}
-  finally{b.disabled=false}
+  finally{finish()}
 })
 
-/* ---------- 导出诊断包（脱敏：不含面板访问 Code） ---------- */
+/* ---------- 配置导出与导入 ---------- */
 set('btnCfgExport', b=>b.onclick=async ()=>{
+  if(configExporting||configRestoring||settingsSaving)return
+  configExporting=true;const label=b.innerHTML;b.textContent='导出中…';b.setAttribute('aria-busy','true');syncConfigActions()
   try{
-    const res=await fetch('api/config/export')
-    if(!res.ok) throw new Error('HTTP '+res.status)
-    const blob=await res.blob()
+    const data=await api('api/config/export')
+    const blob=new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json;charset=utf-8'})
     const url=URL.createObjectURL(blob)
-    const a=document.createElement('a'); a.href=url; a.download='qqfarm-bot-config.json'
-    document.body.appendChild(a); a.click(); a.remove()
+    const a=document.createElement('a');a.href=url;a.download='qqfarm-bot-config.json'
+    document.body.appendChild(a);a.click();a.remove()
     setTimeout(()=>URL.revokeObjectURL(url),3000)
-    toast('配置已导出（不含访问 Code）')
-  }catch(e){ toast('导出失败：'+e.message,false) }
+    toast(settingsDirty?'已导出已保存的配置；页面中未保存的修改未包含':'配置已导出（不含访问 Code、管理员密码和 Token）')
+  }catch(e){toast('导出失败：'+e.message,false)}
+  finally{configExporting=false;b.innerHTML=label;b.removeAttribute('aria-busy');syncConfigActions()}
 })
-set('btnCfgImport', b=>b.onclick=()=>$('cfgFile')?.click())
+set('btnCfgImport', b=>b.onclick=()=>{if(!configRestoring&&!settingsSaving)$('cfgFile')?.click()})
 set('cfgFile', input=>input.onchange=async ()=>{
-  const file=input.files?.[0]; input.value=''
-  if(!file) return
+  const file=input.files?.[0];input.value=''
+  if(!file||configRestoring||settingsSaving)return
+  const b=$('btnCfgImport'),finish=beginConfigRestore(b,'读取文件…')
   try{
-    const data=JSON.parse(await file.text())
+    if(file.size>255*1024)throw Error('配置文件不能超过 255 KB，请选择通过“导出配置”生成的 JSON 文件')
+    const text=(await file.text()).replace(/^\uFEFF/,'');let data
+    try{data=JSON.parse(text)}catch{throw Error('文件不是有效的 JSON，请检查文件内容或重新导出配置')}
     const panels=data?.farm?.panels
-    if(!Array.isArray(panels)||!panels.length) throw new Error('文件里没有有效面板')
-    if(!await confirmAction(`导入配置将覆盖当前设置（${panels.length} 个面板；访问 Code / 密码 / Token 未带时，仅在地址与用户名一致时沿用现有值）。继续？`,{title:'导入配置确认',confirmText:'覆盖并导入',danger:true})) return
-    const j=await post('api/config/import',data)
-    if(j.state){ STATE=j.state; render(STATE) }
-    const needPass=(j.state?.config?.panels||[]).some(p=>p.mode==='admin'&&!p.hasPassword)
-    const needToken=(j.state?.config?.panels||[]).some(p=>p.mode==='token'&&!p.hasToken)
-    toast(needPass?'配置已导入，请在面板页补齐 404 管理员密码':(needToken?'配置已导入，请在面板页补齐「我的 Token」':'配置已导入'), !needPass&&!needToken)
-  }catch(e){ toast('导入失败：'+e.message,false) }
+    if(!Array.isArray(panels))throw Error('文件缺少 farm.panels 配置，请使用“导出配置”生成的文件，诊断包不能作为配置导入')
+    if(!panels.length||panels.length>8)throw Error('配置中的面板数量需在 1–8 个之间')
+    if(panels.some(p=>!p||typeof p!=='object'||typeof p.baseUrl!=='string'||!p.baseUrl.trim()))throw Error('配置中的面板地址缺失，请检查后重新导入')
+    b.textContent='等待确认…'
+    if(!await confirmAction('导入配置将覆盖当前设置（'+panels.length+' 个面板；访问 Code / 密码 / Token 未带时，仅在地址与用户名一致时沿用现有值）。\n'+configDraftNotice()+'继续？',{title:'导入配置确认',confirmText:'覆盖并导入',danger:true}))return
+    b.textContent='导入中…'
+    const j=await restoreConfig('api/config/import',data)
+    const missing=(j.state.config.panels||[]).filter(p=>p.mode==='admin'?!p.hasPassword:p.mode==='token'?!p.hasToken:!p.hasCode)
+    toast(missing.length?'配置已导入，请到面板管理补齐 '+missing.length+' 个面板的凭据':'配置已导入',!missing.length)
+    void refreshConfigBackups(true)
+  }catch(e){toast('导入失败：'+e.message,false)}
+  finally{finish()}
 })
 set('btnExport', b => b.onclick=()=>{
   if(!STATE) return toast('暂无数据，请稍候',false)

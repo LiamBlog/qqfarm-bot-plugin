@@ -410,6 +410,52 @@ func (o *Operations) Tasks() []PushTask {
 	}
 	return out
 }
+
+// ClearTasks removes finished task logs without touching active workers, history or counters.
+// Persist before publishing the new list so a failed write leaves every task available.
+func (o *Operations) ClearTasks() (int, error) {
+	o.saveMu.Lock()
+	defer o.saveMu.Unlock()
+	o.mu.Lock()
+	defer o.mu.Unlock()
+
+	kept := make([]*PushTask, 0, len(o.tasks))
+	for _, task := range o.tasks {
+		if !taskFinished(task.Status) {
+			kept = append(kept, task)
+		}
+	}
+	removed := len(o.tasks) - len(kept)
+	if removed == 0 {
+		return 0, nil
+	}
+	if o.path != "" {
+		data, err := json.MarshalIndent(struct {
+			Routing Routing               `json:"routing"`
+			Daily   map[string]DailyCount `json:"daily"`
+			Tasks   []*PushTask           `json:"tasks"`
+		}{o.routing, o.daily, kept}, "", "  ")
+		if err != nil {
+			return 0, err
+		}
+		if err := writePrivateFile(o.path, append(data, '\n')); err != nil {
+			return 0, err
+		}
+	}
+	o.tasks = kept
+	o.revision++
+	return removed, nil
+}
+
+func taskFinished(status string) bool {
+	switch status {
+	case "succeeded", "skipped", "failed", "cancelled", "interrupted":
+		return true
+	default:
+		return false
+	}
+}
+
 func (o *Operations) Enqueue(bot Bot, base, source string, delay time.Duration) (string, error) {
 	label := ""
 	for _, p := range o.bridge.Panels() {
@@ -806,7 +852,7 @@ func (o *Operations) completeWaiting(bot Bot, index int) {
 func (o *Operations) Summary() map[string]any {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	active, failed, retries := 0, 0, 0
+	active, failed, retries, clearable := 0, 0, 0, 0
 	var next, updated int64
 	for _, t := range o.tasks {
 		if taskActive(t.Status) {
@@ -814,6 +860,9 @@ func (o *Operations) Summary() map[string]any {
 		}
 		if t.Status == "failed" || t.Status == "interrupted" {
 			failed++
+		}
+		if taskFinished(t.Status) {
+			clearable++
 		}
 		if t.Status == "retry_wait" {
 			retries++
@@ -825,5 +874,5 @@ func (o *Operations) Summary() map[string]any {
 			updated = t.UpdatedAt
 		}
 	}
-	return map[string]any{"active": active, "failed": failed, "total": len(o.tasks), "retries": retries, "nextRetryAt": next, "updatedAt": updated, "revision": o.revision}
+	return map[string]any{"active": active, "failed": failed, "total": len(o.tasks), "clearable": clearable, "retries": retries, "nextRetryAt": next, "updatedAt": updated, "revision": o.revision}
 }

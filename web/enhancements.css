@@ -192,6 +192,10 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 #cfg .field small{font-size:12px;line-height:1.7;color:var(--muted)}
 #cfg label{font-size:13px;color:var(--muted)}
 #cfg input:not([type=checkbox]){min-height:40px}
+#cfg select{width:100%;min-width:0;min-height:40px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg2);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+#cfgSummary{flex:1 1 260px;line-height:1.7;text-align:right;overflow-wrap:anywhere}
+#panel-settings>.card>.card-head h2{flex-shrink:0;white-space:nowrap}
+#cfg .field{min-width:0;gap:6px}
 .settings-tools{margin-top:24px;padding-top:18px}
 .settings-tools .hint-row{gap:8px}.settings-tools .faint{line-height:1.7}
 .save-row{gap:10px}
@@ -207,8 +211,13 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
  .acc-card{padding:13px}.acc-id .qq{font-size:12px}.acc-card .mini-btn{min-height:38px}
  .acc-inst .acc-row{gap:8px}.acc-card .sub-note{line-height:1.6}
  .panel-actions .mini-btn{min-height:38px;flex:1 1 auto}
- #cfg .settings-group{padding:13px;gap:14px 10px;grid-template-columns:96px minmax(0,1fr)}
- #cfg .field small{font-size:11.5px}#cfg label{font-size:12px}
+ #cfg .settings-group{padding:14px;gap:12px;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ #cfg .settings-group>label:has(+.field){grid-column:1/-1;margin-top:4px;margin-bottom:-6px}
+ #cfg .settings-group>.field{grid-column:1/-1}
+ #cfg .settings-group>.switch{justify-self:end}
+ #cfg .field small{font-size:12px;line-height:1.7}#cfg label{font-size:13px}
+ #cfg input:not([type=checkbox]),#cfg select{min-height:44px}
+ #cfgSummary{flex-basis:100%;text-align:left}
  .history-query{gap:12px}.history-query label{flex-basis:140px}
  .task-list{padding-left:0;padding-right:0}.task-item{padding:13px}.task-actions .mini-btn{min-height:38px}
  .tabs{background:var(--card);box-shadow:0 -1px 0 var(--line);backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -222,3 +231,5 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 @media(max-width:600px){.action-confirm[open]{inset:auto 12px max(12px,env(safe-area-inset-bottom));width:auto;margin:0;max-height:min(86dvh,720px);border-radius:20px}.action-confirm-head{gap:11px;padding:18px 18px 14px}.action-confirm-icon{flex-basis:36px;width:36px;height:36px;border-radius:12px}.action-confirm-head h2{font-size:17px}.action-confirm-message{max-height:min(56dvh,420px);padding:16px 18px;font-size:14px}.action-confirm-footer{gap:9px;padding:12px 18px max(16px,env(safe-area-inset-bottom))}.action-confirm-footer button{flex:1;min-width:0;min-height:48px}}
 @media(max-width:360px){.action-confirm[open]{inset-inline:8px;bottom:max(8px,env(safe-area-inset-bottom))}.action-confirm-head{padding:16px 15px 12px}.action-confirm-message{padding:14px 15px;font-size:13px}.action-confirm-footer{padding-inline:15px}}
 @media(prefers-reduced-motion:reduce){.action-confirm,.action-confirm *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+#historyRetry[hidden]{display:none}
