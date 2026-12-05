@@ -270,6 +270,8 @@ func TestTaskResolvesStableURLAfterPanelReorder(t *testing.T) {
 	<-b.ops.sem
 	<-b.ops.sem
 	awaitTask(t, b.ops, id, "succeeded")
+	// The terminal status is visible before its final write finishes.
+	b.ops.workers.Wait()
 	if aPosts.Load() != 1 || bPosts.Load() != 0 {
 		t.Fatalf("wrong target A=%d B=%d", aPosts.Load(), bPosts.Load())
 	}
