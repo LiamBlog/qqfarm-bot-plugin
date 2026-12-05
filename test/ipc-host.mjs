@@ -35,6 +35,12 @@ let actions = 0
 const levelupReplies = []
 const levelupRuns = []
 let pendingLevelupRun
+const levelupSettings = new Map()
+const settingsFor = params => {
+  const key = params.self_id + ':' + params.protocol_id
+  if (!levelupSettings.has(key)) levelupSettings.set(key, { schedule_enabled: false, schedule_time: '04:00', selected_tasks: ['签到', '浏览动态'] })
+  return levelupSettings.get(key)
+}
 
 const summarize = (label, ok, detail = '') => {
   results.push(ok)
@@ -159,10 +165,16 @@ readline.createInterface({ input: child.stdout }).on('line', line => {
       })
     }
     if (msg.action === 'level_task_management') {
+      if (msg.params.operation === 'settings') {
+        const settings = settingsFor(msg.params)
+        Object.assign(settings, { selected_tasks: msg.params.tasks, schedule_enabled: msg.params.schedule_enabled, schedule_time: msg.params.schedule_time })
+        if (msg.params.pc_protocol_id !== undefined) settings.pc_protocol_id = msg.params.pc_protocol_id
+        return send({ type: 'action_result', id: msg.id, ok: true, data: { settings, supported_tasks: ['签到', '浏览动态'] } })
+      }
       if (msg.params.operation === 'status') {
         return send({ type: 'action_result', id: msg.id, ok: true, data: {
           status: pendingLevelupRun ? 'running' : 'idle', supported_tasks: ['签到', '浏览动态'],
-          settings: { schedule_enabled: false, selected_tasks: ['签到', '浏览动态'] },
+          settings: settingsFor(msg.params),
         } })
       }
       if (msg.params.operation === 'panel') {
@@ -172,7 +184,7 @@ readline.createInterface({ input: child.stdout }).on('line', line => {
             { title: '签到', is_done: true }, { title: '浏览动态', is_done: false },
           ] } },
           state: { status: 'idle', supported_tasks: ['签到', '浏览动态'],
-            settings: { schedule_enabled: false, selected_tasks: ['签到', '浏览动态'] } },
+            settings: settingsFor(msg.params) },
         } })
       }
       if (msg.params.operation === 'run') {
@@ -223,7 +235,7 @@ const saveLevelup = headers => managedFetch(levelupBase + 'api/config', {
 const noCSRF = await saveLevelup({})
 const crossSite = await saveLevelup({ 'X-CSRF-Token': csrf, 'Sec-Fetch-Site': 'cross-site' })
 summarize('等级配置拒绝缺少 CSRF 令牌及跨站写入', noCSRF.status === 403 && crossSite.status === 403)
-const savedLevelup = await saveLevelup({ 'X-CSRF-Token': csrf, 'X-MKNT-Web-Request': '1' }).then(r => r.json())
+const savedLevelup = await saveLevelup({ 'X-CSRF-Token': csrf, 'X-MKNT-Web-Request': '1', 'If-Match': defaultLevelup.revision }).then(r => r.json())
 const levelupConfigPath = join(dataDir, 'levelup', 'config.json')
 const persistedLevelup = existsSync(levelupConfigPath) ? JSON.parse(readFileSync(levelupConfigPath, 'utf8')) : null
 summarize('等级配置写入独立目录并保留协议 ID 0', savedLevelup.ok === true && persistedLevelup?.bot_protocol_id === 0 && (await levelupStatus()).bot_state === 'online', savedLevelup.message)

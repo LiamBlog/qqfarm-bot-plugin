@@ -199,10 +199,15 @@ async function checkLevelupUI({ origin, managedToken, instanceID, output }) {
           await page.waitForFunction(() => document.getElementById('saveState').textContent === '已同步配置')
         } else {
           await page.locator('#resetConfig').click()
+          await page.waitForFunction(expected => document.getElementById('replySource').value === expected && document.getElementById('saveConfig').disabled, original)
           assert.equal(await template.inputValue(), original)
         }
         assert.equal(await save.isDisabled(), true)
         assert.equal(await entry.getAttribute('aria-description'), null)
+        if (width === 1440 || width === 390) {
+          const { checkManagementUI } = require('./ui-management.cjs')
+          await checkManagementUI(page, {farmURL, levelURL, output, width})
+        }
         if (width === 390) {
           await page.locator('#btnTheme').click()
           assert.equal(await page.locator('html').getAttribute('data-theme'), 'light')

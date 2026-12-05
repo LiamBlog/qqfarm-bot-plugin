@@ -1,4 +1,4 @@
-<section class="tab-panel levelup-panel" id="panel-levelup" role="tabpanel" aria-labelledby="tab-levelup" data-panel="levelup">
+<section class="tab-panel levelup-panel" id="panel-levelup" role="tabpanel" aria-labelledby="tab-levelup" data-panel="levelup" data-view="robot">
 <svg style="display:none" aria-hidden="true"><symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol><symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 3v4M2 12v4m20-4v4M9 16h6"/><circle cx="9" cy="12" r=".5"/><circle cx="15" cy="12" r=".5"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><rect x="8" y="4" width="3" height="4" rx="1" fill="currentColor"/><rect x="15" y="10" width="3" height="4" rx="1" fill="currentColor"/><rect x="6" y="16" width="3" height="4" rx="1" fill="currentColor"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/><path d="m8 12 3 3 5-6"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4zM8 8h8M8 12h5"/></symbol></svg>
   <h2 class="level-heading">等级加速</h2>
   <div id="levelLoadStatus" class="inline-error" role="status"></div>
@@ -31,11 +31,26 @@
     <button type="button" id="returnFarmAccount" class="button flat">返回账号详情</button>
   </div>
   <div class="project-sync">
-    <label for="projectAccount" class="project-sync-label">在线 NT Pad 账号</label>
+    <label for="projectAccount" class="project-sync-label">NT Pad 账号</label>
     <select id="projectAccount" aria-describedby="projectAccountHint"><option value="">请选择账号</option></select>
     <button type="button" id="syncProjects" class="button" disabled>同步项目</button>
     <small id="projectAccountHint" class="template-note" role="status"></small>
   </div>
+  <details class="account-plan" id="accountPlan">
+  <summary>此账号的补挂计划</summary>
+  <p class="template-note">直接同步框架每日计划，执行时间为上海时间（UTC+8）。</p>
+  <button type="button" class="button" id="loadPlan">读取计划</button>
+  <div id="planFields" class="hidden">
+    <div class="form-grid">
+      <label class="field"><span>每日自动执行</span><input type="checkbox" id="planEnabled"></label>
+      <label class="field"><span>执行时间</span><input class="input" id="planTime" type="time" value="04:00"></label>
+      <label class="field full"><span>同号 Linux 实例（电脑在线项目）</span><select id="planPC"><option value="">未指定</option></select></label>
+    </div>
+    <div id="planTasks" class="plan-tasks"></div>
+    <div class="field-line"><button type="button" class="button primary" id="savePlan">保存此账号计划</button><button type="button" class="button" id="pausePlan">保存并暂停每日执行</button></div>
+  </div>
+  <p id="planStatus" class="template-note" role="status"></p>
+</details>
   <p id="catalogNote" class="template-note" role="status"></p>
   <div class="project-tools">
     <input id="projectSearch" class="input" type="search" aria-label="搜索项目" aria-controls="projectRows" placeholder="搜索官方原名或简称" autocomplete="off">

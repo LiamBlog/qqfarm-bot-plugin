@@ -4,8 +4,9 @@ const panel = document.getElementById('panel-levelup');
 if (!panel) return;
 const $ = id => panel.querySelector('#' + id);
 const mainTab = document.getElementById('tab-levelup');
+let configRevision = '';
 let csrf = '', saved = null, dirty = false, pendingRefresh = null, timer = null;
-let onlinePads = [], selectedPadKey = null, linkedFarmQQ = '';
+let onlinePads = [], projectPads = [], selectedPadKey = null, linkedFarmQQ = '';
 let projectSyncing = false, saving = false;
 const titles={robot:['机器人配置','选好机器人，其他交给 QQ 对话。','bot'],policy:['执行设置','控制验证与登录偏好，保留框架原有调度。','sliders'],projects:['项目简称','简称会用于私聊显示，用户也可以用简称控制项目。','grid'],replies:['指令模板','逐条编辑机器人回复，保存前可查看私聊预览。','chat']};
 const syncedNames = new Set();
@@ -21,28 +22,32 @@ function syncProjectButton() {
 
 function updateProjectAccounts(bots, configuredQQ) {
   const select = $('projectAccount');
+  if (planBusy && $('projectAccount').disabled) return;
   const previous = select.value;
+  projectPads = bots;
   onlinePads = bots.filter(bot => bot.online);
   if (selectedPadKey === null) {
     const preferred = linkedFarmQQ
-      ? onlinePads.find(bot => String(bot.qq) === linkedFarmQQ)
-      : onlinePads.find(bot => bot.qq === configuredQQ) || onlinePads[0];
+      ? bots.find(bot => String(bot.qq) === linkedFarmQQ)
+      : bots.find(bot => bot.qq === configuredQQ) || onlinePads[0] || bots[0];
     if (preferred) selectedPadKey = padKey(preferred);
   }
-  const keys = onlinePads.map(padKey);
-  if (select.options.length !== keys.length + 1 || keys.some((key, index) => select.options[index + 1].value !== key)) {
+  const keys = bots.map(padKey);
+  const labels = bots.map(bot => bot.qq + ' · Pad ID ' + bot.protocol_id + (bot.online ? '' : ' · 离线'));
+  if (select.options.length !== keys.length + 1 || keys.some((key, index) => select.options[index + 1].value !== key || select.options[index + 1].text !== labels[index])) {
     select.replaceChildren(new Option('请选择账号', ''));
-    for (const bot of onlinePads) {
-      select.add(new Option(bot.qq + ' · Pad ID ' + bot.protocol_id, padKey(bot)));
+    for (const [index, bot] of bots.entries()) {
+      select.add(new Option(labels[index], padKey(bot)));
     }
   }
   const next = keys.includes(selectedPadKey) ? selectedPadKey : '';
   if (select.value !== next) select.value = next;
-  if (previous !== next) $('catalogNote').textContent = '';
+  if (previous !== next) { $('catalogNote').textContent = ''; switchPlanAccount(); }
   let hint = '';
-  if (!select.value && selectedPadKey) hint = '所选 NT Pad 实例已离线，可等待恢复或选择其他实例。';
-  else if (linkedFarmQQ && selectedPadKey === null) hint = '该农场账号暂无可用的在线 NT Pad 实例。';
-  else if (onlinePads.length === 0) hint = '暂无在线 NT Pad 账号。';
+  if (!select.value && selectedPadKey) hint = '所选 NT Pad 实例已移除，草稿仍保留在此页面。';
+  else if (linkedFarmQQ && selectedPadKey === null) hint = '该农场账号暂无 NT Pad 实例。';
+  else if (bots.length === 0) hint = '暂无 NT Pad 账号。';
+  else if (select.value && !onlinePads.some(bot => padKey(bot) === select.value)) hint = '账号已离线，仍可读取计划；保存时以框架返回结果为准。';
   if ($('projectAccountHint').textContent !== hint) $('projectAccountHint').textContent = hint;
   syncProjectButton();
 }
@@ -290,7 +295,7 @@ function toast(text, bad = false) { notify(text, !bad); }
 async function api(path, data) {
   const response = await fetch('./levelup/api/' + path, {
     method: data === undefined ? 'GET' : 'POST',
-    headers: data === undefined ? {} : {'Content-Type':'application/json','X-CSRF-Token':csrf,'X-MKNT-Web-Request':'1'},
+    headers: data === undefined ? {} : {'Content-Type':'application/json','X-CSRF-Token':csrf,'X-MKNT-Web-Request':'1',...(path==='config'?{'If-Match':configRevision}:{})},
     body: data === undefined ? undefined : JSON.stringify(data),
     credentials: 'same-origin',
     signal: AbortSignal.timeout(20000),
@@ -317,6 +322,7 @@ function setDirty(value) {
 }
 const levelTabs = [...panel.querySelectorAll('[data-view]')];
 function switchView(next) {
+  panel.dataset.view = next;
   $('saveError').classList.remove('show');
   for (const tab of levelTabs) {
     const active = tab.dataset.view === next;
@@ -370,6 +376,7 @@ async function refresh() {
   updateOptions('linuxPID',r.protocols || [],'linux','自动选择已启用协议');
   updateProjectAccounts(r.bots || [],r.config.bot_qq);
   const changed = !saved || JSON.stringify(saved) !== JSON.stringify(r.config);
+  if (!dirty) configRevision = r.revision || configRevision;
   saved = r.config;
   if (!dirty && changed) applyConfig(saved);
   updateSaveState();
@@ -378,8 +385,8 @@ async function refresh() {
   return r;
 }
 
-async function reload(show = false) {
-  if (saving) return;
+async function reload(show = false, force = false) {
+  if (saving || configRestoring && !force) return;
   if (!pendingRefresh) {
     pendingRefresh = refresh().then(status => {
       $('levelLoadStatus').classList.remove('show');
@@ -396,8 +403,73 @@ async function reload(show = false) {
     else toast($('levelLoadStatus').textContent, true);
   }
 }
+let accountPlan = null, planOwner = '', planDirty = false, planBusy = false, planRequest = 0;
+const planDrafts = new Map();
+function rememberPlanDraft() {
+  if (!planDirty || !accountPlan || !planOwner) return;
+  planDrafts.set(planOwner, {data:accountPlan, enabled:$('planEnabled').checked, time:$('planTime').value, pc:$('planPC').value,
+    tasks:[...$('planTasks').querySelectorAll('input:checked')].map(input=>input.value)});
+}
+function switchPlanAccount() {
+  rememberPlanDraft();
+  planRequest++;
+  const owner = $('projectAccount').value, draft = planDrafts.get(owner);
+  accountPlan=null;planOwner='';planDirty=false;$('planFields').classList.add('hidden');
+  if (draft) {
+    renderPlan(draft.data,owner);
+    $('planEnabled').checked=draft.enabled;$('planTime').value=draft.time;$('planPC').value=draft.pc;
+    $('planTasks').querySelectorAll('input').forEach(input=>input.checked=draft.tasks.includes(input.value));
+    planDirty=true;
+    planMessage('已保留此账号的未保存计划；保存时会核对框架版本');
+  } else planMessage('请选择账号并读取计划'+(planDrafts.size?' · 其他账号有未保存草稿':''));
+}
+function planMessage(message) { $('planStatus').textContent=message; }
+function renderPlan(data, owner) {
+  accountPlan=data; planOwner=owner; planDirty=false;
+  $('planFields').classList.remove('hidden');
+  $('planEnabled').checked=!!data.settings.schedule_enabled;
+  $('planTime').value=data.settings.schedule_time || '04:00';
+  $('planPC').replaceChildren(new Option('不修改框架关联',''));
+  for(const item of data.linux||[])$('planPC').add(new Option('Linux · ID '+item.id+(item.online?' · 在线':' · 离线'),String(item.id)));
+  const pid=data.settings.pc_protocol_id;
+  if(pid!==undefined && pid!==null && ![...$('planPC').options].some(o=>o.value===String(pid)))$('planPC').add(new Option('当前关联 · ID '+pid,String(pid)));
+  $('planPC').value=pid===undefined||pid===null?'':String(pid);
+  $('planTasks').replaceChildren();
+  for(const task of data.supported_tasks||[]) {
+    const label=document.createElement('label'),check=document.createElement('input'),text=document.createElement('span');
+    check.type='checkbox';check.value=task;check.checked=(data.selected_tasks||[]).includes(task);text.textContent=task;label.append(check,text);$('planTasks').append(label);
+  }
+  planMessage('计划已读取 · '+(data.settings.schedule_enabled?'每日 '+$('planTime').value+' 执行':'每日执行已暂停'));
+}
+async function readPlan() {
+  const owner=$('projectAccount').value;if(!owner||planBusy)return;
+  if(planDirty && !await window.confirmAction('重新读取将放弃此账号尚未保存的计划修改。',{title:'重新读取计划'}))return;
+  const request=++planRequest;planBusy=true;$('loadPlan').disabled=true;planMessage('正在读取…');
+  try {const [qq,protocol_id]=owner.split(':').map(Number);const data=await api('plan',{qq,protocol_id});if(request===planRequest && $('projectAccount').value===owner){planDrafts.delete(owner);renderPlan(data,owner);}}
+  catch(error){if(request===planRequest)planMessage(error.message)}
+  finally{planBusy=false;$('loadPlan').disabled=false;}
+}
+$('loadPlan').onclick=readPlan;
+$('accountPlan').addEventListener('input',()=>{planDirty=true;planMessage('计划有未保存修改');});
+$('projectAccount').addEventListener('change',switchPlanAccount);
+async function saveAccountPlan(pause=false) {
+  if(planBusy || !accountPlan || planOwner!==$('projectAccount').value)return;
+  const owner=planOwner,request=++planRequest,[qq,protocol_id]=owner.split(':').map(Number);
+  const tasks=[...$('planTasks').querySelectorAll('input:checked')].map(x=>x.value);
+  const time=$('planTime').value;if(!/^\d{2}:\d{2}$/.test(time))return planMessage('请填写有效执行时间');
+  planBusy=true;$('planFields').inert=true;$('loadPlan').disabled=true;$('projectAccount').disabled=true;
+  planMessage('正在保存…');
+  try {
+    const data=await api('plan',{qq,protocol_id,save:true,revision:accountPlan.revision,tasks,schedule_enabled:pause?false:$('planEnabled').checked,schedule_time:time,pc_protocol_id:$('planPC').value===''?null:Number($('planPC').value)});
+    planDrafts.delete(owner);
+    if(request===planRequest && owner===$('projectAccount').value){renderPlan(data,owner);planMessage(pause?'每日执行已暂停':'计划已保存到框架');}
+  }catch(error){planMessage(error.message+'；草稿已保留，可重新读取核对。')}
+  finally{planBusy=false;$('planFields').inert=false;$('loadPlan').disabled=false;$('projectAccount').disabled=false;}
+}
+$('savePlan').onclick=()=>saveAccountPlan();$('pausePlan').onclick=()=>saveAccountPlan(true);
+window.addEventListener('beforeunload',event=>{if(planDirty||planDrafts.size){event.preventDefault();event.returnValue=''}});
 $('configForm').addEventListener('input', event => {
-  if (!['projectAccount','projectSearch','replyGroup','replyChoice'].includes(event.target.id)) setDirty(true);
+  if (!event.target.closest('#accountPlan') && !['projectAccount','projectSearch','replyGroup','replyChoice'].includes(event.target.id)) setDirty(true);
 });
 $('configForm').addEventListener('submit', async event => {
   event.preventDefault();
@@ -443,6 +515,7 @@ $('configForm').addEventListener('submit', async event => {
       reply_templates: Object.fromEntries(draftReplies)
     };
     const result = await api('config', config);
+    configRevision = result.revision;
     saved = result.config;
     applyConfig(saved);
     toast('已保存，新请求即时生效');
@@ -458,10 +531,12 @@ $('configForm').addEventListener('submit', async event => {
     if (applied && panel.classList.contains('active')) reload();
   }
 });
-$('resetConfig').addEventListener('click', () => {
+$('resetConfig').addEventListener('click', async () => {
   if (!saved || !dirty || saving) return;
-  applyConfig(saved);
-  toast('已恢复最近保存的配置');
+  saving=true;$('configFields').inert=true;updateSaveState();
+  try { await pendingRefresh;const latest = await api('status'); saved=latest.config; configRevision=latest.revision; applyConfig(saved); toast('已恢复最近保存的配置'); }
+  catch(error) { toast(error.message,true); }
+  finally{saving=false;$('configFields').inert=false;updateSaveState();}
 });
 levelTabs.forEach(button => button.addEventListener('click', () => switchView(button.dataset.view)));
 panel.querySelectorAll('.copy').forEach(button => button.addEventListener('click', async () => {
@@ -488,10 +563,17 @@ return {
     $('linkedFarmAccount').classList.remove('hidden');
     $('catalogNote').textContent = '';
     switchView('projects');
-    if (saved) updateProjectAccounts(onlinePads, saved.bot_qq);
+    if (saved) updateProjectAccounts(projectPads, saved.bot_qq);
     panel.scrollIntoView({ block: 'start' });
     $('projectsTab').focus({ preventScroll: true });
   },
+  async repairAction(id, resolve=false) {
+    if(!csrf)csrf=(await api('session')).csrf;
+    return api(resolve?'repairs/resolve':'repairs/check',{id});
+  },
+  hasDraft(){return dirty||planDirty||planDrafts.size>0},
+  isBusy(){return saving||planBusy},
+  settleRefresh(){return pendingRefresh},
   reload,
 };
 })(toast);

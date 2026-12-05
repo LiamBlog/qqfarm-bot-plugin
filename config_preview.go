@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-var errConfigChanged = errors.New("当前配置已变化，请重新预览后再回滚")
+var errConfigChanged = errors.New("当前配置已变化，请重新读取并核对后再保存或恢复")
 
 type configChange struct {
 	Field  string `json:"field"`

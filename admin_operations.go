@@ -20,7 +20,13 @@ func (a *Admin) serveOperations(w http.ResponseWriter, r *http.Request) bool {
 		w.WriteHeader(code)
 		_ = json.NewEncoder(w).Encode(v)
 	}
-	fail := func(err error) { out(400, map[string]any{"error": a.bridge.redact(err.Error())}) }
+	fail := func(err error) {
+		status := 400
+		if err == errConfigChanged {
+			status = 409
+		}
+		out(status, map[string]any{"error": a.bridge.redact(err.Error())})
+	}
 	if r.Method == http.MethodGet && (r.URL.Path == "/api/history" || r.URL.Path == "/api/history/export") {
 		export := r.URL.Path == "/api/history/export"
 		if export {
@@ -30,7 +36,7 @@ func (a *Admin) serveOperations(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	if r.Method == http.MethodGet && r.URL.Path == "/api/tasks" {
-		out(200, map[string]any{"tasks": a.bridge.ops.Tasks()})
+		out(200, map[string]any{"tasks": a.unifiedTasks()})
 		return true
 	}
 	if r.Method != http.MethodPost {
@@ -38,13 +44,14 @@ func (a *Admin) serveOperations(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	var body struct {
-		IDs       []string `json:"ids"`
-		PanelURLs []string `json:"panel_urls"`
-		Group     string   `json:"group"`
-		All       bool     `json:"all"`
-		ID        string   `json:"id"`
-		Routing   *Routing `json:"routing"`
-		Panel     Panel    `json:"panel"`
+		ExpectedRevision string   `json:"expectedRevision"`
+		IDs              []string `json:"ids"`
+		PanelURLs        []string `json:"panel_urls"`
+		Group            string   `json:"group"`
+		All              bool     `json:"all"`
+		ID               string   `json:"id"`
+		Routing          *Routing `json:"routing"`
+		Panel            Panel    `json:"panel"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&body); err != nil {
 		fail(fmt.Errorf("请求内容无效"))
@@ -116,14 +123,23 @@ func (a *Admin) serveOperations(w http.ResponseWriter, r *http.Request) bool {
 				ids = append(ids, id)
 			}
 		}
-		out(200, map[string]any{"ok": true, "ids": ids, "tasks": a.bridge.ops.Tasks()})
+		out(200, map[string]any{"ok": true, "ids": ids, "tasks": a.unifiedTasks()})
 	case "/api/tasks/clear":
 		removed, err := a.bridge.ops.ClearTasks()
+		if err == nil && a.levelup != nil {
+			var n int
+			n, err = a.levelup.engine.Store.ClearRepairs()
+			removed += n
+		}
 		if err != nil {
 			logf("任务日志清理失败：%v", err)
-			out(http.StatusInternalServerError, map[string]any{"error": "任务日志清理失败，请稍后重试"})
+			message := "任务日志清理失败，请稍后重试"
+			if removed > 0 {
+				message = fmt.Sprintf("已清理 %d 条农场日志，等级日志暂未清理，请刷新后重试", removed)
+			}
+			out(http.StatusInternalServerError, map[string]any{"error": message})
 		} else {
-			out(200, map[string]any{"ok": true, "removed": removed, "tasks": a.bridge.ops.Tasks(), "task_summary": a.bridge.ops.Summary()})
+			out(200, map[string]any{"ok": true, "removed": removed, "tasks": a.unifiedTasks(), "task_summary": a.unifiedSummary()})
 		}
 	case "/api/tasks/cancel":
 		if err := a.bridge.ops.Cancel(body.ID); err != nil {
@@ -141,10 +157,10 @@ func (a *Admin) serveOperations(w http.ResponseWriter, r *http.Request) bool {
 	case "/api/routing":
 		if body.Routing == nil {
 			fail(fmt.Errorf("缺少路由策略"))
-		} else if err := a.bridge.ops.SetRouting(*body.Routing); err != nil {
+		} else if err := a.bridge.ops.SetRoutingIfUnchanged(*body.Routing, body.ExpectedRevision); err != nil {
 			fail(err)
 		} else {
-			out(200, map[string]any{"ok": true, "routing": a.bridge.ops.Routing()})
+			out(200, map[string]any{"ok": true, "routing": a.bridge.ops.Routing(), "revision": fingerprint(a.bridge.ops.Routing())})
 		}
 	case "/api/setup/probe":
 		p := body.Panel

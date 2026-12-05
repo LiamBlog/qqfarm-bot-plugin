@@ -2087,8 +2087,9 @@ function renderPanels(s){
   })
 }
 
-async function savePanels(panels, activePanel){
-  return post('api/config',{farm:{enabled:STATE.config.enabled,pushOnLogin:STATE.config.pushOnLogin,refreshMinutes:STATE.config.refreshMinutes,panels,activePanel,panelStrategy:STATE.config.panelStrategy,maxConcurrent:STATE.config.maxConcurrent,circuitFails:STATE.config.circuitFails,circuitCooldownMinutes:STATE.config.circuitCooldownMinutes}})
+let panelBaseRevision="";
+async function savePanels(panels, activePanel, expectedRevision=STATE?.config_revision){
+  return post('api/config',{expectedRevision,farm:{enabled:STATE.config.enabled,pushOnLogin:STATE.config.pushOnLogin,refreshMinutes:STATE.config.refreshMinutes,panels,activePanel,panelStrategy:STATE.config.panelStrategy,maxConcurrent:STATE.config.maxConcurrent,circuitFails:STATE.config.circuitFails,circuitCooldownMinutes:STATE.config.circuitCooldownMinutes}})
 }
 async function panelAction(act, i){
   const meta=STATE?.config?.panels||[], live=STATE?.panels||[]
@@ -2147,6 +2148,7 @@ async function panelAction(act, i){
 }
 
 function openPanelForm(){
+  panelBaseRevision=STATE?.config_revision||"";
   const layer=$('panelFormLayer')
   layer?.classList.add('show')
   layer?.setAttribute('aria-hidden','false')
@@ -2205,7 +2207,7 @@ set('pfSave', b => b.onclick=async ()=>{
   const item={label:label||`FARM${meta.length+1}`,baseUrl,priority,authMode:picked,accessCode,username,password,token}
   if(editingPanel===-2) meta.push(item)
   else if(meta[editingPanel]) Object.assign(meta[editingPanel],{...item,label:label||meta[editingPanel].label})
-  try{ await savePanels(meta,STATE.config.activePanel||0); closePanelForm(); toast(editingPanel===-2?'面板已添加':'面板已更新') }
+  try{ await savePanels(meta,STATE.config.activePanel||0,panelBaseRevision); closePanelForm(); toast(editingPanel===-2?'面板已添加':'面板已更新') }
   catch(e){ toast('保存失败：'+e.message,false) }
 })
 

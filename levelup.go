@@ -81,6 +81,23 @@ func startLevelup(ctx context.Context, dataDir string, ipc *IPC) (*levelupServic
 		return nil, errors.New("无法打开等级机器人持久状态")
 	}
 	engine := levelup.NewEngine(ctx, levelupAPI{ipc: ipc}, store, config)
+	if err := store.ResumeRepairChecks(); err != nil {
+		return nil, errors.New("无法恢复补挂核实记录，请检查持久目录权限")
+	}
+	go func() {
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+		for {
+			if err := engine.ReconcileRepairs(""); err != nil && ctx.Err() == nil {
+				logf("等级补挂核实暂未完成")
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
 	svc := &levelupService{admin: levelup.NewAdminWeb(engine, configPath), engine: engine}
 	for i := range svc.events {
 		events := make(chan levelup.Object, 16)

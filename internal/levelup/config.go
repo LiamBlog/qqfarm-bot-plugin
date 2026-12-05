@@ -1,11 +1,61 @@
 package levelup
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/url"
+	"os"
 	"reflect"
 )
+
+var ErrConfigChanged = errors.New("配置已被其他页面修改，请刷新并核对后再保存；当前草稿仍保留")
+
+func ConfigRevision(c Config) string {
+	raw, _ := json.Marshal(c)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
+// LockConfigRestore keeps command handlers and config writers out while a local
+// restore transaction commits. The returned function must be called.
+func (e *Engine) LockConfigRestore() (func(), error) {
+	e.configWrites.Lock()
+	e.configGate.Lock()
+	unlock := func() { e.configGate.Unlock(); e.configWrites.Unlock() }
+	e.mu.Lock()
+	active := len(e.flows)
+	e.mu.Unlock()
+	if active > 0 {
+		unlock()
+		return nil, errors.New("仍有验证会话，请完成或取消后恢复")
+	}
+	return unlock, nil
+}
+
+// Called only while LockConfigRestore is held.
+func (e *Engine) RestoreConfigLocked(path string, c Config) error {
+	if err := ValidateConfig(c, true); err != nil {
+		return err
+	}
+	c.DataDir = e.Config.DataDir
+	c.WebListen = e.Config.WebListen
+	raw, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return err
+	}
+	if old, err := os.ReadFile(path); err == nil {
+		if err = atomicFile(path+".bak", old); err != nil {
+			return err
+		}
+	}
+	if err = atomicFile(path, append(raw, '\n')); err != nil {
+		return err
+	}
+	e.Config = c
+	return nil
+}
 
 func ValidateConfig(c Config, allowUnset bool) error {
 	if !(allowUnset && c.BotQQ == 0) && (c.BotQQ < 10000 || c.BotQQ > 999999999999) {
@@ -51,12 +101,18 @@ func (e *Engine) CurrentConfig() Config {
 	return c
 }
 func (e *Engine) SaveConfig(path string, c Config) error {
+	return e.SaveConfigIfUnchanged(path, c, "")
+}
+func (e *Engine) SaveConfigIfUnchanged(path string, c Config, expected string) error {
 	if err := ValidateConfig(c, true); err != nil {
 		return err
 	}
 	e.configWrites.Lock()
 	defer e.configWrites.Unlock()
 	old := e.CurrentConfig()
+	if expected != "" && expected != ConfigRevision(old) {
+		return ErrConfigChanged
+	}
 	c.DataDir = old.DataDir
 	c.WebListen = old.WebListen
 	if c.TaskAliases == nil {

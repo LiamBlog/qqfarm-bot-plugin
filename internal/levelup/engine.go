@@ -140,6 +140,8 @@ type Engine struct {
 	ctx          context.Context
 	repairSlots  chan struct{}
 	repairJobs   sync.WaitGroup
+	reconcileMu  sync.Mutex
+	planMu       sync.Mutex
 }
 
 func NewEngine(ctx context.Context, api API, store *Store, c Config) *Engine {
@@ -653,6 +655,8 @@ func (e *Engine) savePlan(qq, pid int64, settings Object, tasks []string) error 
 	return err
 }
 func (e *Engine) initialize(qq, pid int64) error {
+	e.planMu.Lock()
+	defer e.planMu.Unlock()
 	owner := key(qq, pid)
 	if !e.Store.initializationPending(owner) {
 		return nil
@@ -706,6 +710,8 @@ func (e *Engine) toggle(qq int64, label string, on bool) error {
 	if err = e.initialize(qq, b.PID); err != nil {
 		return err
 	}
+	e.planMu.Lock()
+	defer e.planMu.Unlock()
 	s, supported, selected, err := e.settings(qq, b.PID)
 	if err != nil {
 		return err

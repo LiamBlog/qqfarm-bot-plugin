@@ -17,6 +17,7 @@ import (
 var webFS embed.FS
 
 type Admin struct {
+	writeMu sync.Mutex
 	levelup *levelupService
 	cfg     *Config
 	bridge  *Bridge
@@ -76,6 +77,7 @@ func (a *Admin) allowed(r *http.Request) bool {
 func (a *Admin) state(historyLimit int) map[string]any { return a.stateView(historyLimit, "") }
 func (a *Admin) stateView(historyLimit int, view string) map[string]any {
 	farm := a.cfg.Get()
+	routing := a.bridge.ops.Routing()
 	remarks := loadRemarks(a.dataDir)
 	now := time.Now().UnixMilli()
 
@@ -132,6 +134,8 @@ func (a *Admin) stateView(historyLimit int, view string) map[string]any {
 	nextRefresh, nextStale, nextRepair := a.bridge.Schedule()
 
 	result := map[string]any{
+		"routing_revision":  fingerprint(routing),
+		"config_revision":   farmFingerprint(farm),
 		"version":           version,
 		"plugin_id":         pluginID,
 		"instance_id":       instanceID,
@@ -159,14 +163,14 @@ func (a *Admin) stateView(historyLimit int, view string) map[string]any {
 		"panels":       panels,
 		"retries":      nil,
 		"stats":        a.bridge.ops.Stats(),
-		"routing":      a.bridge.ops.Routing(),
-		"task_summary": a.bridge.ops.Summary(),
+		"routing":      routing,
+		"task_summary": a.unifiedSummary(),
 		"sources":      a.sourceStatus(),
 		"history":      history,
 		"now":          now,
 	}
 	if view == "" {
-		result["tasks"] = a.bridge.ops.Tasks()
+		result["tasks"] = a.unifiedTasks()
 		result["retries"] = a.bridge.RetryQueue()
 	} else {
 		result["view"] = view
@@ -238,6 +242,14 @@ func (a *Admin) serve(w http.ResponseWriter, r *http.Request, allowCORS bool) {
 	}
 
 	if a.serveAdminAsset(w, r) {
+		return
+	}
+	settingsWrite := strings.HasPrefix(r.URL.Path, "/api/config") || strings.HasPrefix(r.URL.Path, "/api/backup/") || r.URL.Path == "/api/remarks" || r.URL.Path == "/api/routing"
+	if r.Method == http.MethodPost && settingsWrite {
+		a.writeMu.Lock()
+		defer a.writeMu.Unlock()
+	}
+	if a.serveBundle(w, r) {
 		return
 	}
 
@@ -549,6 +561,14 @@ func (a *Admin) serve(w http.ResponseWriter, r *http.Request, allowCORS bool) {
 			return
 		}
 		next := a.cfg.Get()
+		expected := stringField(body, "expectedRevision")
+		if expected != "" && expected != farmFingerprint(next) {
+			jsonOut(409, map[string]any{"error": "配置已被其他页面修改，请刷新并核对后保存"})
+			return
+		}
+		if expected == "" {
+			expected = farmFingerprint(next)
+		}
 		if v, ok := farm["enabled"].(bool); ok {
 			next.Enabled = v
 		}
@@ -667,7 +687,11 @@ func (a *Admin) serve(w http.ResponseWriter, r *http.Request, allowCORS bool) {
 		} else if _, ok := farm["activePanel"]; ok {
 			next.ActivePanel = clampIndex(int(toFloat(farm["activePanel"])), len(next.Panels))
 		}
-		if err := a.cfg.Set(next); err != nil {
+		if err := a.cfg.SetIfUnchanged(next, expected); err != nil {
+			if err == errConfigChanged {
+				jsonOut(409, map[string]any{"error": "配置已被其他页面修改，草稿已保留，请刷新后核对"})
+				return
+			}
 			jsonOut(500, map[string]any{"error": "配置保存失败"})
 			return
 		}

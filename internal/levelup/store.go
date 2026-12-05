@@ -24,12 +24,13 @@ type Intent struct {
 	At     int64  `json:"at"`
 }
 type State struct {
-	Profiles      map[string]string `json:"profiles"`
-	Intents       map[string]Intent `json:"intents"`
-	Seen          map[string]int64  `json:"seen"`
-	LastBatch     map[string]int64  `json:"last_batch"`
-	PendingRepair map[string]int64  `json:"pending_repair,omitempty"`
-	Initialized   map[string]bool   `json:"initialized"`
+	Repairs       map[string]RepairRecord `json:"repairs,omitempty"`
+	Profiles      map[string]string       `json:"profiles"`
+	Intents       map[string]Intent       `json:"intents"`
+	Seen          map[string]int64        `json:"seen"`
+	LastBatch     map[string]int64        `json:"last_batch"`
+	PendingRepair map[string]int64        `json:"pending_repair,omitempty"`
+	Initialized   map[string]bool         `json:"initialized"`
 }
 type Store struct {
 	mu    sync.Mutex
@@ -99,6 +100,9 @@ func OpenStore(dir string) (*Store, error) {
 	if s.state.PendingRepair == nil {
 		s.state.PendingRepair = map[string]int64{}
 	}
+	if s.state.Repairs == nil {
+		s.state.Repairs = map[string]RepairRecord{}
+	}
 	return s, nil
 }
 func atomicFile(path string, data []byte) error {
@@ -164,6 +168,13 @@ func (st State) clone() State {
 	st.LastBatch = maps.Clone(st.LastBatch)
 	st.PendingRepair = maps.Clone(st.PendingRepair)
 	st.Initialized = maps.Clone(st.Initialized)
+	repairs := make(map[string]RepairRecord, len(st.Repairs))
+	for id, record := range st.Repairs {
+		record.Tasks = append([]string(nil), record.Tasks...)
+		record.Results = append([]RepairResult(nil), record.Results...)
+		repairs[id] = record
+	}
+	st.Repairs = repairs
 	return st
 }
 
@@ -209,6 +220,11 @@ const repairPendingWindow = TaskRunTimeout + time.Minute
 var errRepairReserved = errors.New("REPAIR_RESERVED")
 
 func repairBlock(st *State, owner, legacyOwner string, now time.Time) string {
+	for _, record := range st.Repairs {
+		if key(record.QQ, record.PID) == owner && record.Active() {
+			return "repair_pending"
+		}
+	}
 	if at := st.PendingRepair[owner]; at != 0 && now.Sub(time.Unix(at, 0)) < repairPendingWindow {
 		return "repair_pending"
 	}

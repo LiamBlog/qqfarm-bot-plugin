@@ -199,6 +199,13 @@ func (e *Engine) repair(qq int64) error {
 		return reply(block)
 	}
 
+	record, err := e.Store.beginRepair(qq, pad.PID, batch, previousRunStartedAt, started)
+	if err != nil {
+		<-e.repairSlots
+		_ = e.Store.finishRepair(owner, started, time.Now())
+		return err
+	}
+
 	// Send the acknowledgement before starting the background run so the pending
 	// window covers the full framework execution, even if the reply is slow.
 	_ = reply("repair_submitted", "提交数量", strconv.Itoa(len(batch)),
@@ -206,6 +213,14 @@ func (e *Engine) repair(qq int64) error {
 	e.repairJobs.Go(func() {
 		defer func() { <-e.repairSlots }()
 		requestedAt := time.Now()
+		if err := e.Store.updateRepair(record.ID, func(r *RepairRecord) error {
+			r.RequestedAt = requestedAt.UnixMilli()
+			r.NextCheck = requestedAt.Add(TaskRunTimeout).UnixMilli()
+			return nil
+		}); err != nil {
+			_ = reply("repair_uncertain")
+			return
+		}
 		ctx, cancel := context.WithTimeout(e.ctx, TaskRunTimeout)
 		result, err := e.API.Call(ctx, "level_task_management", run)
 		cancel()
@@ -230,13 +245,14 @@ func (e *Engine) repair(qq int64) error {
 			at, _ := time.Parse(time.RFC3339Nano, startedAt)
 			terminal := status == "completed" || status == "failed"
 			if checkErr != nil || !terminal || startedAt == previousRunStartedAt ||
-				at.Before(requestedAt.Truncate(time.Second)) || !repairResultsMatch(batch, state) {
+				at.Before(requestedAt.Truncate(time.Second)) || !at.Before(requestedAt.Add(time.Minute)) || !repairResultsMatch(batch, state) {
+				_ = e.Store.deferRepair(record.ID)
 				_ = reply("repair_uncertain")
 				return
 			}
 			err = nil
 		}
-		if err := e.Store.finishRepair(owner, started, time.Now()); err != nil {
+		if err := e.Store.settleRepair(record.ID, state, err); err != nil {
 			_ = reply("repair_uncertain")
 			return
 		}

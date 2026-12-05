@@ -362,9 +362,12 @@ func (c *Config) Get() FarmConfig {
 func (c *Config) Set(farm FarmConfig) error { return c.SetIfUnchanged(farm, "") }
 
 func (c *Config) SetIfUnchanged(farm FarmConfig, expected string) error {
-	farm = normalizeFarm(farm)
 	c.operationMu.Lock()
 	defer c.operationMu.Unlock()
+	return c.setUnderOperationLock(farm, expected)
+}
+func (c *Config) setUnderOperationLock(farm FarmConfig, expected string) error {
+	farm = normalizeFarm(farm)
 	if expected != "" && expected != farmFingerprint(c.Get()) {
 		return errConfigChanged
 	}

@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"mime"
 	"net/http"
 	"strings"
@@ -106,11 +107,47 @@ func (a *AdminWeb) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !a.body(w, r, &c) {
 			return
 		}
-		if err := a.Engine.SaveConfig(a.ConfigPath, c); err != nil {
+		if r.Header.Get("X-MKNT-Web-Request") == "1" && r.Header.Get("If-Match") == "" {
+			a.fail(w, 428, "请刷新后再保存配置")
+			return
+		}
+		if err := a.Engine.SaveConfigIfUnchanged(a.ConfigPath, c, r.Header.Get("If-Match")); err != nil {
+			status := 400
+			if errors.Is(err, ErrConfigChanged) {
+				status = 409
+			}
+			a.fail(w, status, err.Error())
+			return
+		}
+		saved := a.Engine.CurrentConfig()
+		a.write(w, 200, Object{"ok": true, "message": "配置已保存并即时生效", "config": saved, "revision": ConfigRevision(saved)})
+	case "/api/plan":
+		a.plan(w, r)
+	case "/api/repairs/check", "/api/repairs/resolve":
+		if !a.authorizeWrite(w, r) {
+			return
+		}
+		var body struct {
+			ID string `json:"id"`
+		}
+		if !a.body(w, r, &body) {
+			return
+		}
+		var err error
+		if r.URL.Path == "/api/repairs/check" {
+			if _, ok := a.Engine.Store.Snapshot().Repairs[body.ID]; !ok {
+				a.fail(w, 404, "补挂记录不存在")
+				return
+			}
+			err = a.Engine.ReconcileRepairs(body.ID)
+		} else {
+			err = a.Engine.Store.ResolveRepair(body.ID)
+		}
+		if err != nil {
 			a.fail(w, 400, err.Error())
 			return
 		}
-		a.write(w, 200, Object{"ok": true, "message": "配置已保存并即时生效", "config": a.Engine.CurrentConfig()})
+		a.write(w, 200, Object{"ok": true})
 	default:
 		a.fail(w, 404, "页面不存在")
 	}
@@ -198,7 +235,8 @@ func (a *AdminWeb) status(ctx context.Context) Object {
 	a.Engine.mu.Unlock()
 	d, at, stale := a.directorySnapshot(ctx)
 	result := Object{
-		"version": Version, "ready": true, "config": c, "active_sessions": flows,
+		"revision": ConfigRevision(c),
+		"version":  Version, "ready": true, "config": c, "active_sessions": flows,
 		"bot_state": "unconfigured", "directory_stale": stale, "note": "框架已连接",
 	}
 	if !at.IsZero() {

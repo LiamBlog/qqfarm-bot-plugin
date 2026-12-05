@@ -52,6 +52,7 @@ type PushTask struct {
 	cancel      chan struct{}
 }
 type Operations struct {
+	routingMu     sync.Mutex
 	revision      uint64
 	mu            sync.Mutex
 	saveMu        sync.Mutex
@@ -183,7 +184,7 @@ func (o *Operations) saveLogged() {
 		logf("任务与统计保存失败：%v", err)
 	}
 }
-func (o *Operations) SetRouting(r Routing) error {
+func validateRouting(r Routing, panels []Panel) error {
 	if r.Accounts == nil {
 		r.Accounts = map[string]AccountPolicy{}
 	}
@@ -194,7 +195,7 @@ func (o *Operations) SetRouting(r Routing) error {
 		return errors.New("分组或账号策略数量超限")
 	}
 	valid := map[string]bool{}
-	for _, p := range o.bridge.Panels() {
+	for _, p := range panels {
 		valid[p.BaseURL] = true
 	}
 	check := func(targets []string) error {
@@ -231,6 +232,25 @@ func (o *Operations) SetRouting(r Routing) error {
 		if err := check(p.Targets); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func (o *Operations) SetRouting(r Routing) error { return o.SetRoutingIfUnchanged(r, "") }
+func (o *Operations) SetRoutingIfUnchanged(r Routing, expected string) error {
+	o.routingMu.Lock()
+	defer o.routingMu.Unlock()
+	if expected != "" && expected != fingerprint(o.Routing()) {
+		return errConfigChanged
+	}
+	if err := validateRouting(r, o.bridge.Panels()); err != nil {
+		return err
+	}
+	if r.Accounts == nil {
+		r.Accounts = map[string]AccountPolicy{}
+	}
+	if r.Groups == nil {
+		r.Groups = map[string][]string{}
 	}
 	old := o.Routing()
 	o.mu.Lock()

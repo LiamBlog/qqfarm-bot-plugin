@@ -1,10 +1,11 @@
 /* 3.8 control flows: keep the original view and native IPC transport. */
+let settingsBaseRevision="",routingBaseRevision="";
 let settingsDirty=false, routingDirty=false, routingDraft=null, lastStateSuccess=0, historyOffset=0, historyRequest=0, lastHistoryRefresh=0;
 let taskDetails=[],taskDetailsRevision='',taskFetch=null,tasksClearing=false;
 let historyController=null,historyLoading=false,historyClearing=false,historyExporting=false,historyTotal=0;
 let settingsRevision=0,routingRevision=0,settingsSaving=false,routingSaving=false,lastRoutingSignature='';
 let configRestoring=false,configExporting=false;
-const taskLabels={queued:'排队中',running:'执行中',retry_wait:'等待重试',succeeded:'成功',skipped:'已跳过',failed:'失败',cancelled:'已取消',interrupted:'已中断'};
+const taskLabels={reconciling:'等待核实',queued:'排队中',running:'执行中',retry_wait:'等待重试',succeeded:'成功',skipped:'已跳过',failed:'失败',cancelled:'已取消',interrupted:'已中断'};
 const keyOf=a=>`${a.self_id}:${a.protocol_id}`;
 const dateText=t=>t?new Date(t).toLocaleString('zh-CN',{hour12:false}):'尚无';
 const api=async(path,body,signal)=>{
@@ -31,6 +32,7 @@ function confirmAction(message,options={}){
 }
 const download=(data,name)=>{const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),3000)};
 function addUI(){
+ $('btnSave').insertAdjacentHTML('beforebegin','<button id="reloadSettings" type="button" class="mini-btn">读取最新配置</button>');
  $('farmNav').insertAdjacentHTML('afterend','<div id="freshness" class="freshness" role="status" aria-live="polite"><span id="freshnessText">正在读取数据…</span><button class="mini-btn" id="freshRetry" type="button">立即刷新</button></div>');
  const controls=document.querySelector('.account-controls');controls.insertAdjacentHTML('beforeend','<label class="details-switch"><input id="advancedAccounts" type="checkbox">高级列</label><label class="sr-only" for="groupFilter">筛选分组</label><select id="groupFilter" class="sort-select"><option value="">全部分组</option></select>');
  // Move existing controls so IDs, saved preferences and handlers stay intact.
@@ -41,8 +43,8 @@ function addUI(){
  controls.insertAdjacentHTML('beforeend','<button type="button" class="mini-btn filter-toggle" id="accountFilterToggle" aria-expanded="false" aria-controls="accountFilters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span id="accountFilterLabel">筛选</span></button>');
  controls.append(filters);
  document.querySelector('.account-toolbar').insertAdjacentHTML('afterend','<div class="target-toolbar"><label for="pushTarget">推送目标</label><select id="pushTarget"><option value="route">按账号 / 分组路由</option></select><span id="targetHint" class="faint"></span><button id="btnQueueAll" class="btn primary" type="button">推送在线账号</button></div>');
- $('panel-accounts').insertAdjacentHTML('beforeend',`<details class="card routing-card" id="routingDetails"><summary>账号分组与自动推送 <span class="faint">设置分组、路由和单账号暂停</span></summary><div class="routing-inner"><p class="faint">目标优先级：本次手动指定 → 账号单独目标 → 分组目标 → 默认面板。暂停仅影响自动任务，手动推送仍可执行。</p><div class="route-new"><label for="newGroupName">新分组</label><input id="newGroupName" maxlength="40" placeholder="例如：日常账号"><button id="addGroup" class="mini-btn" type="button">添加分组</button></div><div id="groupRoutes"></div><div id="accountPolicies" class="policy-scroll"></div><div class="route-save"><span id="routingStatus" role="status"></span><button id="saveRouting" class="btn primary" type="button" disabled>保存分组与路由</button></div></div></details>`);
- const activity=$('panel-activity');activity.querySelector('.card').id='legacyHistory';activity.insertAdjacentHTML('afterbegin',`<div class="card" id="taskCenter"><div class="card-head"><h2>任务中心 <span class="badge" id="taskCount">0</span></h2><div class="head-right"><button class="mini-btn" id="retryFailed" type="button">仅重试失败项</button><button class="mini-btn danger" id="clearTasks" type="button" disabled>清理已结束日志</button></div></div><div class="task-toolbar"><label for="taskFilter">显示</label><select id="taskFilter"><option value="active">待执行 / 执行中</option><option value="failed">失败 / 中断</option><option value="all">全部任务</option></select><span id="taskSummary" class="faint"></span></div><p class="faint hint">可取消排队或等待重试的任务。已开始的远端操作不能撤销。进程重启后的未完成任务标记为中断，核实面板后再手动重试。</p><div id="taskList" class="task-list"></div></div><div class="card" id="historyCenter"><div class="card-head"><h2>历史记录</h2><div class="head-right"><button class="mini-btn" id="historyRetry" type="button" hidden>重新查询</button><button class="mini-btn" id="exportHistory" type="button">脱敏导出</button><button class="mini-btn danger" id="clearHistory" type="button">清空历史</button></div></div><form id="historyQuery" class="history-query"><label>账号<input id="histAccount" inputmode="numeric" placeholder="QQ 号"></label><label>面板<select id="histPanel"><option value="">全部面板</option></select></label><label>结果<select id="histOutcome"><option value="">全部结果与事件</option><option value="success">成功</option><option value="failed">失败</option><option value="skipped">跳过</option></select></label><label>开始日期<input type="date" id="histFrom"></label><label>结束日期<input type="date" id="histTo"></label><button class="btn" type="submit">查询</button></form><div id="historyStatus" class="faint hint" role="status">保留 90 天、最多 10,000 条，先达到的上限生效。旧版本已丢弃的记录无法恢复。</div><div id="historyResults" class="history-results"></div><div class="history-pager"><button id="histPrev" class="mini-btn" type="button">上一页</button><span id="histPage"></span><button id="histNext" class="mini-btn" type="button">下一页</button></div></div>`);
+ $('panel-accounts').insertAdjacentHTML('beforeend',`<details class="card routing-card" id="routingDetails"><summary>账号分组与自动推送 <span class="faint">设置分组、路由和单账号暂停</span></summary><div class="routing-inner"><p class="faint">目标优先级：本次手动指定 → 账号单独目标 → 分组目标 → 默认面板。暂停仅影响自动任务，手动推送仍可执行。</p><div class="route-new"><label for="newGroupName">新分组</label><input id="newGroupName" maxlength="40" placeholder="例如：日常账号"><button id="addGroup" class="mini-btn" type="button">添加分组</button></div><div id="groupRoutes"></div><div id="accountPolicies" class="policy-scroll"></div><div class="route-save"><span id="routingStatus" role="status"></span><button id="reloadRouting" class="mini-btn" type="button">读取最新路由</button><button id="saveRouting" class="btn primary" type="button" disabled>保存分组与路由</button></div></div></details>`);
+ const activity=$('panel-activity');activity.querySelector('.card').id='legacyHistory';activity.insertAdjacentHTML('afterbegin',`<div class="card" id="taskCenter"><div class="card-head"><h2>任务中心 <span class="badge" id="taskCount">0</span></h2><div class="head-right"><button class="mini-btn" id="retryFailed" type="button">仅重试失败项</button><button class="mini-btn danger" id="clearTasks" type="button" disabled>清理已结束日志</button></div></div><div class="task-toolbar"><label for="taskFilter">显示</label><select id="taskFilter"><option value="active">待执行 / 执行中</option><option value="failed">失败 / 中断</option><option value="all">全部任务</option></select><span id="taskSummary" class="faint"></span></div><p class="faint hint">可取消排队或等待重试的任务。已开始的远端操作不能撤销。重启后农场未完成任务标记为中断；等级补挂继续查询结果，不重复提交。</p><div id="taskList" class="task-list"></div></div><div class="card" id="historyCenter"><div class="card-head"><h2>历史记录</h2><div class="head-right"><button class="mini-btn" id="historyRetry" type="button" hidden>重新查询</button><button class="mini-btn" id="exportHistory" type="button">脱敏导出</button><button class="mini-btn danger" id="clearHistory" type="button">清空历史</button></div></div><form id="historyQuery" class="history-query"><label>账号<input id="histAccount" inputmode="numeric" placeholder="QQ 号"></label><label>面板<select id="histPanel"><option value="">全部面板</option></select></label><label>结果<select id="histOutcome"><option value="">全部结果与事件</option><option value="success">成功</option><option value="failed">失败</option><option value="skipped">跳过</option></select></label><label>开始日期<input type="date" id="histFrom"></label><label>结束日期<input type="date" id="histTo"></label><button class="btn" type="submit">查询</button></form><div id="historyStatus" class="faint hint" role="status">保留 90 天、最多 10,000 条，先达到的上限生效。旧版本已丢弃的记录无法恢复。</div><div id="historyResults" class="history-results"></div><div class="history-pager"><button id="histPrev" class="mini-btn" type="button">上一页</button><span id="histPage"></span><button id="histNext" class="mini-btn" type="button">下一页</button></div></div>`);
  document.querySelector('#panel-panels .card-head .head-right').insertAdjacentHTML('afterbegin','<button class="mini-btn" id="setupStart" type="button">接入向导</button>');
  document.body.insertAdjacentHTML('beforeend',`<dialog id="setupWizard" class="setup-wizard" aria-labelledby="wizardTitle"><form id="wizardForm"><div class="wizard-heading"><h2 id="wizardTitle">面板接入向导</h2><button type="button" id="wizardClose" class="mini-btn" aria-label="关闭接入向导">关闭</button></div><ol class="wizard-steps"><li>面板</li><li>凭据</li><li>检测</li><li>确认保存</li></ol><section data-step="0"><label>面板名称<input id="wLabel" maxlength="80" autocomplete="off" placeholder="我的农场"></label><label>面板地址<input id="wURL" type="url" placeholder="https://farm.example.com" autocomplete="off"></label><label>认证方式<select id="wMode"><option value="token">qq-farm-bot-404 · 我的 Token</option><option value="admin">qq-farm-bot-404 · 管理员密码</option><option value="code">旧版 qq-farm-bot · 访问 Code</option></select></label></section><section data-step="1"><label id="wUserRow">管理员用户名<input id="wUser" autocomplete="off"></label><label id="wSecretLabel"><span id="wSecretTitle">我的 Token</span><input id="wSecret" type="password" autocomplete="new-password"></label><p class="faint">只发送到你填写的面板进行认证；保存后不在网页状态中返回凭据。</p></section><section data-step="2"><p>检测连接并读取面板账号，确认凭据可用后继续。</p><button type="button" class="btn" id="wizardProbe">检测并读取账号</button><p id="wizardProbeResult" role="status"></p></section><section data-step="3"><div id="wizardReview"></div><p class="faint">保存配置不会自动推送账号，可返回账号页确认目标后再推送。</p></section><p class="wizard-error" id="wizardError" role="alert"></p><div class="wizard-footer"><button class="btn" type="button" id="wizardBack">上一步</button><button class="btn primary" type="submit" id="wizardNext">下一步</button></div></form></dialog>`);
   document.body.insertAdjacentHTML('beforeend',`<dialog id="actionConfirm" class="action-confirm" aria-labelledby="actionConfirmTitle" aria-describedby="actionConfirmMessage"><div class="action-confirm-shell"><div class="action-confirm-head"><span class="action-confirm-icon" aria-hidden="true">!</span><div><p class="action-confirm-kicker">操作确认</p><h2 id="actionConfirmTitle">确认操作</h2></div></div><div class="action-confirm-message" id="actionConfirmMessage"></div><div class="action-confirm-footer"><button type="button" class="mini-btn action-confirm-cancel" id="actionConfirmCancel">取消</button><button type="button" class="btn primary action-confirm-accept" id="actionConfirmAccept">确定</button></div></div></dialog>`);
@@ -89,13 +91,14 @@ async function refreshTasks(force=false){
  taskFetch=(async()=>{try{const j=await api('api/tasks');taskDetails=Array.isArray(j.tasks)?j.tasks:[];taskDetailsRevision=revision;if(document.body.dataset.tab==='activity'){renderTasks(STATE);if(revision!==taskRevision(STATE))taskDetailsRevision=''}}catch(e){$('taskList').innerHTML='<div class="empty">任务加载失败：'+esc(e.message)+' <button class="mini-btn" id="taskLoadRetry">重新加载任务</button></div>';set('taskLoadRetry',b=>b.onclick=()=>refreshTasks(true));taskDetailsRevision='';$('retryFailed').disabled=true}finally{$('taskList').removeAttribute('aria-busy');taskFetch=null}})();return taskFetch
 }
 function renderTaskSummary(s){
- const tasks=Array.isArray(s.tasks)?s.tasks:taskDetails,active=tasks.filter(t=>['queued','running','retry_wait'].includes(t.status)),failed=tasks.filter(t=>['failed','interrupted'].includes(t.status));
+ const tasks=Array.isArray(s.tasks)?s.tasks:taskDetails,active=tasks.filter(t=>['queued','running','retry_wait','reconciling'].includes(t.status)),failed=tasks.filter(t=>['failed','interrupted'].includes(t.status));
  const summary=s.task_summary||{active:active.length,failed:failed.length,total:tasks.length};
- $('taskCount').textContent=summary.active;$('tabCntActivity').textContent=summary.active?summary.active+' 待处理':summary.total;$('taskSummary').textContent=summary.active+' 进行中 · '+summary.failed+' 失败或中断 · '+summary.total+' 项（最多保留 1,000 项）';$('clearTasks').disabled=tasksClearing||!(summary.clearable??tasks.filter(t=>['succeeded','skipped','failed','cancelled','interrupted'].includes(t.status)).length);$('retryFailed').disabled=tasksClearing||!summary.failed||(!Array.isArray(s.tasks)&&taskDetailsRevision!==taskRevision(s));
+ $('taskCount').textContent=summary.active;$('tabCntActivity').textContent=summary.active?summary.active+' 待处理':summary.total;$('taskSummary').textContent=summary.active+' 进行中 · '+summary.failed+' 失败或中断 · '+summary.total+' 项（农场与等级各保留最多 1,000 项）';$('clearTasks').disabled=tasksClearing||!(summary.clearable??tasks.filter(t=>['succeeded','skipped','failed','cancelled','interrupted'].includes(t.status)).length);$('retryFailed').disabled=tasksClearing||!tasks.some(t=>t.kind!=='levelup'&&['failed','interrupted'].includes(t.status))||(!Array.isArray(s.tasks)&&taskDetailsRevision!==taskRevision(s));
  const retryHTML=summary.active?'<button class="mini-btn" id="openTasks">'+summary.active+' 项任务正在处理 · 打开任务中心</button>':'';setHTML('retryHint',retryHTML);set('openTasks',b=>b.onclick=()=>showTab('activity'));
  return{tasks,active,failed}
 }
 function taskFailureHelp(t){
+ if(t.kind==='levelup')return null;
  if(t.status==='interrupted')return{hint:'执行结果尚未确认。请先核实面板中的账号状态，再决定是否重试。',action:'view',label:'查看目标面板'}
  if(t.status!=='failed')return null
  const p=(STATE?.panels||[]).find(p=>p.baseUrl===t.panel_url),text=String(t.error||'').toLowerCase();
@@ -106,8 +109,8 @@ function taskFailureHelp(t){
 }
 function renderTasks(s){
  const {tasks,active,failed}=renderTaskSummary(s);
- const f=$('taskFilter').value,list=tasks.filter(t=>f==='all'||(f==='active'?['queued','running','retry_wait']:['failed','interrupted']).includes(t.status));
- const html=list.length?list.slice(0,200).map(t=>`<article class="task-item"><div class="task-top"><strong>${esc(t.nickname||String(t.self_id))} <span class="faint">${esc(String(t.self_id))} #${t.protocol_id}</span></strong><span class="pill ${t.status==='failed'||t.status==='interrupted'?'r':t.status==='succeeded'?'g':'n'}">${taskLabels[t.status]||esc(t.status)}</span></div><div>→ ${esc(t.panel)} <span class="faint">${t.source==='automatic'?'自动':'手动'} · 尝试 ${t.attempt}/${t.max_attempts}</span></div><div class="task-stage"><progress max="2" value="${t.status==='running'?1:['succeeded','skipped'].includes(t.status)?2:0}" aria-label="${esc(t.stage)}"></progress><span>${esc(t.stage)}</span></div>${t.next_at?`<div class="faint">重试时间 ${dateText(t.next_at)}</div>`:''}${t.error?`<div class="task-error">${esc(t.error)}</div>`:''}${taskFailureHelp(t)?`<div class="task-help"><span>${esc(taskFailureHelp(t).hint)}</span><button class="mini-btn" data-task-help="${esc(t.id)}">${esc(taskFailureHelp(t).label)}</button></div>`:''}<div class="task-actions"><time class="faint">${dateText(t.updated_at)}</time>${['queued','retry_wait'].includes(t.status)?`<button class="mini-btn" data-cancel-task="${esc(t.id)}">取消待执行</button>`:''}${['failed','interrupted'].includes(t.status)?`<button class="mini-btn" data-retry-task="${esc(t.id)}">重试此项</button>`:''}</div></article>`).join(''):'<div class="empty">当前筛选没有任务</div>';
+ const f=$('taskFilter').value,list=tasks.filter(t=>f==='all'||(f==='active'?['queued','running','retry_wait','reconciling']:['failed','interrupted']).includes(t.status));
+ const html=list.length?list.slice(0,200).map(t=>`<article class="task-item"><div class="task-top"><strong>${esc(t.nickname||String(t.self_id))} <span class="faint">${esc(String(t.self_id))} #${t.protocol_id}</span></strong><span class="pill ${t.status==='failed'||t.status==='interrupted'?'r':t.status==='succeeded'?'g':'n'}">${taskLabels[t.status]||esc(t.status)}</span></div><div>→ ${esc(t.panel)} <span class="faint">${t.kind==='levelup'?'私聊补挂':t.source==='automatic'?'自动':'手动'} · 尝试 ${t.attempt}/${t.max_attempts}</span></div><div class="task-stage"><progress max="2" value="${t.status==='running'?1:['succeeded','skipped'].includes(t.status)?2:0}" aria-label="${esc(t.stage)}"></progress><span>${esc(t.stage)}</span></div>${t.next_at?`<div class="faint">${t.kind==='levelup'?'下次核实':'重试时间'} ${dateText(t.next_at)}</div>`:''}${t.error?`<div class="task-error">${esc(t.error)}</div>`:''}${taskFailureHelp(t)?`<div class="task-help"><span>${esc(taskFailureHelp(t).hint)}</span><button class="mini-btn" data-task-help="${esc(t.id)}">${esc(taskFailureHelp(t).label)}</button></div>`:''}${t.kind==='levelup'?`<div class="faint">耗时 ${Math.max(0,Math.round((t.duration_ms||0)/1000))} 秒</div><ul>${(t.results||[]).map(r=>`<li>${esc(r.task)} · ${r.status==='confirmed'?'已确认':esc(r.error||r.status)}</li>`).join('')}</ul>${t.status==='reconciling'?`<button class="mini-btn" data-level-check="${esc(t.id)}">核实结果</button><button class="mini-btn" data-level-resolve="${esc(t.id)}">已人工核实</button>`:''}`:''}<div class="task-actions"><time class="faint">${dateText(t.updated_at)}</time>${['queued','retry_wait'].includes(t.status)?`<button class="mini-btn" data-cancel-task="${esc(t.id)}">取消待执行</button>`:''}${t.kind!=='levelup'&&['failed','interrupted'].includes(t.status)?`<button class="mini-btn" data-retry-task="${esc(t.id)}">重试此项</button>`:''}</div></article>`).join(''):'<div class="empty">当前筛选没有任务</div>';
  setHTML('taskList',html);
 }
 function routingMark(){routingRevision++;routingDirty=true;$('routingStatus').textContent='有未保存的分组或路由更改';$('saveRouting').disabled=routingSaving}
@@ -118,6 +121,7 @@ function renderRouting(s,force=false){
  const signature=JSON.stringify([s.routing||{},(s.accounts||[]).map(a=>[a.self_id,a.protocol_id,a.nickname]),(s.config?.panels||[]).map(p=>[p.baseUrl,p.label])]);
  if(!force&&signature===lastRoutingSignature){$('routingStatus').textContent='';$('saveRouting').disabled=true;return}
  lastRoutingSignature=signature;
+ if(!routingDirty)routingBaseRevision=s.routing_revision||routingBaseRevision;
  routingDraft=JSON.parse(JSON.stringify(s.routing||{accounts:{},groups:{}}));routingDraft.accounts||={};routingDraft.groups||={};const opts=panelOptions(s);
  $('groupRoutes').innerHTML=Object.entries(routingDraft.groups).map(([g,targets])=>`<div class="group-route"><strong>${esc(g)}</strong><label>分组目标<select multiple size="2" data-group-target="${esc(g)}">${opts}</select></label><button class="mini-btn danger" data-delete-group="${esc(g)}">删除分组</button></div>`).join('')||'<p class="faint">暂无分组，未指定路由时使用默认面板。</p>';
  $('groupRoutes').querySelectorAll('[data-group-target]').forEach(el=>{for(const o of el.options)o.selected=routingDraft.groups[el.dataset.groupTarget].includes(o.value)});
@@ -162,7 +166,7 @@ async function refreshHistory(){
 }
 function syncConfigActions(){
  const busy=settingsSaving||configRestoring;
- for(const id of ['btnSave','btnCfgImport','btnCfgRollback','cfgBackupSelect'])$(id).disabled=busy;
+ for(const id of ['btnSave','btnCfgImport','btnCfgRollback','cfgBackupSelect','reloadSettings'])$(id).disabled=busy;
  $('btnCfgExport').disabled=busy||configExporting;
 }
 function syncDisabledSettings(){
@@ -171,6 +175,21 @@ function syncDisabledSettings(){
  for(const id of ['f_pushOnLogin','f_refreshMinutes','f_autoRepair','f_staleHours'])$(id).disabled=configRestoring||!enabled;
  $('f_repairMinutes').disabled=configRestoring||!enabled||!$('f_autoRepair').checked;
  syncConfigActions();
+}
+async function readLatestSettings(routing=false){
+ if(settingsSaving||routingSaving||configRestoring)return;
+ const dirty=routing?routingDirty:settingsDirty;
+ if(dirty&&!await confirmAction('读取最新设置将放弃此处尚未保存的修改。',{title:routing?'读取最新路由':'读取最新配置',confirmText:'放弃草稿并读取'}))return;
+ if(settingsSaving||routingSaving||configRestoring)return;
+ configRestoring=true;syncDisabledSettings();$('routingDetails').inert=true;
+ try{
+  if(LOAD_PROMISE)await LOAD_PROMISE;
+  const latest=await api('api/state?h=60');
+  if(routing){routingDirty=false;routingRevision++;lastRoutingSignature='';renderRouting(latest,true);}
+  else{settingsDirty=false;settingsRevision++;settingsBaseRevision=latest.config_revision||'';$('saveRow').classList.remove('dirty-on');}
+  render(latest);toast('已读取最新设置');
+ }catch(error){toast(error.message,false)}
+ finally{configRestoring=false;$('routingDetails').inert=false;syncDisabledSettings()}
 }
 function configDraftNotice(){return settingsDirty?'当前页面还有未保存的设置，确认后这些修改将被替换。\n':''}
 function beginConfigRestore(button,label){
@@ -253,15 +272,15 @@ function installHandlers(){
    toast(`已清理 ${j.removed} 条已结束任务日志`);await load();
   }catch(e){toast('清理失败：'+e.message,false)}finally{tasksClearing=false;if(STATE)renderTaskSummary(STATE)}
  };
- $('retryFailed').onclick=async()=>{const failed=(Array.isArray(STATE?.tasks)?STATE.tasks:taskDetails).filter(t=>['failed','interrupted'].includes(t.status));if(!failed.length||!await confirmAction(`仅重试 ${failed.length} 项失败 / 中断任务？已成功项不会重放。中断任务请先核实面板状态。`,{title:'重试失败任务',confirmText:'确认重试'}))return;try{for(const t of failed)await api('api/tasks/retry',{id:t.id});toast('失败任务已重新排队');load()}catch(e){toast(e.message,false)}};
- $('cfg').addEventListener('input',()=>{settingsRevision++;settingsDirty=true;$('saveRow').classList.add('dirty-on');syncDisabledSettings()});$('cfg').addEventListener('change',()=>{settingsRevision++;settingsDirty=true;$('saveRow').classList.add('dirty-on');syncDisabledSettings()});
+ $('retryFailed').onclick=async()=>{const failed=(Array.isArray(STATE?.tasks)?STATE.tasks:taskDetails).filter(t=>t.kind!=='levelup'&&['failed','interrupted'].includes(t.status));if(!failed.length||!await confirmAction(`仅重试 ${failed.length} 项失败 / 中断任务？已成功项不会重放。中断任务请先核实面板状态。`,{title:'重试失败任务',confirmText:'确认重试'}))return;try{for(const t of failed)await api('api/tasks/retry',{id:t.id});toast('失败任务已重新排队');load()}catch(e){toast(e.message,false)}};
+ $('cfg').addEventListener('input',()=>{if(!settingsDirty)settingsBaseRevision=STATE?.config_revision||'';settingsRevision++;settingsDirty=true;$('saveRow').classList.add('dirty-on');syncDisabledSettings()});$('cfg').addEventListener('change',()=>{if(!settingsDirty)settingsBaseRevision=STATE?.config_revision||'';settingsRevision++;settingsDirty=true;$('saveRow').classList.add('dirty-on');syncDisabledSettings()});
  $('btnSave').onclick=async()=>{
   if(settingsSaving||configRestoring||!$('cfg').reportValidity())return;settingsSaving=true;syncConfigActions();
   const b=$('btnSave'),revision=settingsRevision,label=b.innerHTML;b.disabled=true;b.textContent='保存中…';b.setAttribute('aria-busy','true');
   try{
-   const j=await api('api/config',{farm:{enabled:$('f_enabled').checked,pushOnLogin:$('f_pushOnLogin').checked,refreshMinutes:Number($('f_refreshMinutes').value)||0,staleHours:Number($('f_staleHours').value)||0,panelStrategy:$('f_panelStrategy').value,maxConcurrent:Number($('f_maxConcurrent').value)||2,circuitFails:Number($('f_circuitFails').value)||5,circuitCooldownMinutes:Number($('f_circuitCooldownMinutes').value)||5,autoRepair:$('f_autoRepair').checked,repairMinutes:Number($('f_repairMinutes').value)||30,alertFails:Number($('f_alertFails').value)||3,webhook:$('f_webhook').value.trim()}});
+   const j=await api('api/config',{expectedRevision:settingsBaseRevision,farm:{enabled:$('f_enabled').checked,pushOnLogin:$('f_pushOnLogin').checked,refreshMinutes:Number($('f_refreshMinutes').value)||0,staleHours:Number($('f_staleHours').value)||0,panelStrategy:$('f_panelStrategy').value,maxConcurrent:Number($('f_maxConcurrent').value)||2,circuitFails:Number($('f_circuitFails').value)||5,circuitCooldownMinutes:Number($('f_circuitCooldownMinutes').value)||5,autoRepair:$('f_autoRepair').checked,repairMinutes:Number($('f_repairMinutes').value)||30,alertFails:Number($('f_alertFails').value)||3,webhook:$('f_webhook').value.trim()}});
    if(revision===settingsRevision){settingsDirty=false;$('saveRow').classList.remove('dirty-on')}
-   if(j.state)render(j.state);
+   if(j.state){settingsBaseRevision=j.state.config_revision||'';render(j.state);}
    toast(settingsDirty?'本次设置已保存，保存期间的新修改尚未保存':'设置已保存，立即生效');
   }catch(e){toast('保存失败：'+e.message,false)}finally{settingsSaving=false;b.innerHTML=label;b.removeAttribute('aria-busy');syncConfigActions()}
  };
@@ -270,13 +289,15 @@ function installHandlers(){
  $('groupRoutes').onchange=e=>{const el=e.target.closest('[data-group-target]');if(el){routingDraft.groups[el.dataset.groupTarget]=selectedValues(el);routingMark()}};
  $('groupRoutes').onclick=async e=>{const b=e.target.closest('[data-delete-group]');if(!b)return;const g=b.dataset.deleteGroup;if(!await confirmAction(`删除分组「${g}」？其中账号改为未分组。`,{title:'删除分组',confirmText:'删除分组',danger:true}))return;delete routingDraft.groups[g];for(const p of Object.values(routingDraft.accounts))if(p.group===g)p.group='';const draft=routingDraft;renderRouting({...STATE,routing:draft},true);routingMark()};
  $('accountPolicies').onchange=e=>{const row=e.target.closest('[data-policy-key]');if(!row)return;routingDraft.accounts[row.dataset.policyKey]={group:row.querySelector('[data-policy-group]').value,targets:selectedValues(row.querySelector('[data-policy-targets]')),paused:row.querySelector('[data-policy-paused]').checked};routingMark()};
+ $('reloadRouting').onclick=()=>readLatestSettings(true);
+ $('reloadSettings').onclick=()=>readLatestSettings(false);
  $('saveRouting').onclick=async()=>{
-  if(routingSaving)return;routingSaving=true;
+  if(routingSaving||configRestoring)return;routingSaving=true;
   const b=$('saveRouting'),revision=routingRevision;b.disabled=true;
   try{
-   const j=await api('api/routing',{routing:routingDraft});
+   const j=await api('api/routing',{routing:routingDraft,expectedRevision:routingBaseRevision});
    if(revision===routingRevision)routingDirty=false;
-   STATE.routing=j.routing;render(STATE);
+   STATE.routing=j.routing;STATE.routing_revision=j.revision;routingBaseRevision=j.revision||routingBaseRevision;render(STATE);
    toast(routingDirty?'本次路由已保存，保存期间的新修改尚未保存':'分组与路由已保存');
   }catch(e){toast(e.message,false)}finally{routingSaving=false;b.disabled=!routingDirty}
  };
@@ -334,3 +355,40 @@ function installHandlers(){
 }
 addUI();installHandlers();skeleton();load();
 
+
+document.getElementById('taskList').addEventListener('click',async event=>{
+ const button=event.target.closest('[data-level-check],[data-level-resolve]');if(!button||button.disabled)return;
+ const resolve=!!button.dataset.levelResolve,id=button.dataset.levelResolve||button.dataset.levelCheck;
+ if(resolve&&!await confirmAction('确认已在框架核实该任务？此操作仅结束待确认记录，不会补挂或撤销远端操作。',{title:'结束待确认记录'}))return;
+ button.disabled=true;try{await window.levelupUI.repairAction(id,resolve);await refreshTasks(true);await load();toast(resolve?'记录已结束':'已查询框架结果');}catch(error){toast(error.message,false)}finally{if(button.isConnected)button.disabled=false}
+});
+
+$('panel-settings').insertAdjacentHTML('beforeend',`<section class="card" id="settingsBackup"><div class="card-head"><h2>完整设置备份</h2></div><p class="hint">包含农场设置、账号分组与路由、备注、等级机器人配置、项目简称和回复模板。面板凭据不导出，恢复时保留同地址的现有凭据；新面板需重新填写。框架每日计划由框架保存。</p><div class="bundle-actions"><button type="button" class="btn" id="exportBundle">导出全部设置</button><button type="button" class="btn" id="importBundle">选择备份并预览</button><input type="file" id="bundleFile" accept=".json,application/json" hidden></div><p id="bundleStatus" class="hint" role="status"></p></section>`);
+let bundleBusy=false;
+function bundleLock(busy){bundleBusy=busy;$('exportBundle').disabled=$('importBundle').disabled=busy;}
+$('exportBundle').onclick=async()=>{
+ if(bundleBusy)return;bundleLock(true);
+ try{const data=await api('api/backup/export');download(data,'qqfarm-settings-backup.json');$('bundleStatus').textContent='已导出已保存的全部设置；未保存草稿不包含在内。';}
+ catch(error){$('bundleStatus').textContent=error.message}finally{bundleLock(false)}
+};
+$('importBundle').onclick=()=>{if(!bundleBusy)$('bundleFile').click()};
+$('bundleFile').onchange=async()=>{
+ const file=$('bundleFile').files?.[0];$('bundleFile').value='';if(!file||bundleBusy)return;
+ if(file.size>2*1024*1024){$('bundleStatus').textContent='备份不能超过 2MB';return}
+ bundleLock(true);
+ try{
+  if(settingsSaving||routingSaving||window.levelupUI?.isBusy())throw Error('请等待当前保存或计划请求结束。');
+  if(settingsDirty||routingDirty||window.levelupUI?.hasDraft())throw Error('请先保存或放弃当前草稿，再恢复完整设置。');
+  const bundle=JSON.parse(await file.text());
+  const preview=await api('api/backup/preview',{bundle});
+  const description=(preview.changes||[]).map(c=>c.field+'：'+c.before+' → '+c.after).join('\n')||'设置没有变化';
+  if(!await confirmAction(description+'\n\n'+preview.note,{title:'预览完整设置恢复',confirmText:'恢复这些设置'}))return;
+  if(settingsDirty||routingDirty||window.levelupUI?.hasDraft())throw Error('页面产生了新的草稿，请先处理再恢复。');
+  configRestoring=true;syncDisabledSettings();$('routingDetails').inert=true;$('panel-levelup').inert=true;$('panel-panels').inert=true;$('settingsBackup').setAttribute('aria-busy','true');
+  if(LOAD_PROMISE)await LOAD_PROMISE;await window.levelupUI?.settleRefresh();
+  const result=await api('api/backup/restore',{bundle,expected:preview.expected,fingerprint:preview.fingerprint});
+  if(result.state){lastRoutingSignature='';render(result.state);}await window.levelupUI?.reload(false,true);
+  $('bundleStatus').textContent='全部设置已恢复；运行任务和历史记录保留。';toast('全部设置已恢复');
+ }catch(error){$('bundleStatus').textContent='恢复未完成：'+error.message;toast(error.message,false)}
+ finally{configRestoring=false;syncDisabledSettings();$('routingDetails').inert=false;$('panel-levelup').inert=false;$('panel-panels').inert=false;$('settingsBackup').removeAttribute('aria-busy');bundleLock(false)}
+};

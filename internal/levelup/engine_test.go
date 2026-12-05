@@ -181,7 +181,11 @@ func (f *fakeAPI) Call(ctx context.Context, action string, p Object) (any, error
 		case "settings":
 			f.settings["selected_tasks"] = copyObject(p)["tasks"]
 			f.settings["schedule_enabled"] = p["schedule_enabled"]
-			return Object{"settings": f.settings}, nil
+			f.settings["schedule_time"] = p["schedule_time"]
+			if id, ok := p["pc_protocol_id"]; ok {
+				f.settings["pc_protocol_id"] = id
+			}
+			return Object{"settings": f.settings, "supported_tasks": f.supported}, nil
 		case "panel":
 			qq := f.panelSelfID
 			if qq == 0 {

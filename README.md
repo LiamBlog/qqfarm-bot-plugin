@@ -16,11 +16,28 @@ QQ 等级机器人集成到 `qqfarm-bot`，安装包同时包含农场面板和�
 
 `立即补挂` 会先刷新萌卡任务面板，按已开启的项目筛选可补挂任务，并在后台执行。机器人按框架逐项结果反馈已确认和未确认的任务。电脑在线补挂需要已关联的同号 Linux 实例，可先发送 `电脑登录`。
 
+任务中心同时展示农场推送和插件发起的等级补挂，补挂记录包含逐项结果与耗时。响应超时、断线或插件重启时，插件仅查询框架状态，不会自动重新执行补挂。只有 `status=confirmed` 且 `success=true` 的项目算确认完成。仍无法确认的记录会保留并阻止同账号重复提交；自动查询持续最多 24 小时，随后可手动查询，或核对框架后选择「已人工核实」。人工结束至少等待提交后 16 分钟，且不撤销远端任务。清理日志只删除已结束记录。
+
+在「等级加速 → 项目简称 → 此账号的补挂计划」选择 QQ 和 Pad 实例后，可读取当前项目、每日时间和同号 Linux 关联，保存或暂停计划。每日调度由框架执行，时间为上海时区 UTC+8，协议 ID 0 有效。离线账号仍可读取计划。切换账号保留本页的独立草稿，关闭页面后草稿不保留。计划保存前会重新读取并核对框架设置；框架 API 未提供原子版本条件，因此仍应避免同时从框架后台和插件修改同一账号计划。
+
+「设置 → 完整设置备份」导出已保存的农场配置、账号分组与路由、备注、等级机器人配置、项目简称和回复模板。恢复前展示差异并检查配置版本，有未保存草稿时先处理草稿。面板密码、Token、访问 Code 和 Webhook 地址不导出；相同地址和认证方式的面板会保留现有凭据，新面板需重新填写，Webhook 保留本地值。框架每日计划、登录会话、运行任务和历史记录不包含在设置备份中。
+
+恢复前会在数据目录保存私有的 `settings-restore.previous.json`，其中包含恢复前的本地凭据，请按私密配置文件管理。写入失败会尝试恢复原设置；如果进程在恢复中退出，下一次启动会先根据事务文件恢复原设置。农场、分组路由和等级配置均拒绝旧页面覆盖新配置；发生冲突后可保留草稿核对，或读取最新设置重新编辑。
+
 等级机器人的配置与加密状态保存在插件数据目录的 `levelup/` 下。从独立版迁移时，先停止两个插件并备份数据，再将原 `config.json` 复制到该子目录。若保留任务状态，请一并复制原 `state.enc` 和配套的 `state.key`，然后启动合并版。
 
 等级模块来自 [laoluo21/laoluo-levelup](https://github.com/laoluo21/laoluo-levelup/) `v0.3.6`。许可证见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。
 
 ## 版本记录
+
+### 4.2.0 · 2026-12-05
+
+- 统一农场与等级管理的青绿色主题、概览栏和表单风格，精简移动端状态卡片，扩大指令模板编辑与预览空间。
+- 补挂记录持久化到等级加密状态，超时、断线及重启后只查询原任务结果；未确认记录阻止重复补挂，支持在任务中心核实或人工结束。
+- 任务中心合并农场推送与等级补挂，展示逐项确认结果和耗时；清理保留运行中及待确认记录，失败批量重试仅适用于农场任务。
+- 新增完整设置备份、差异预览和恢复，覆盖农场设置、分组路由、备注、等级设置、项目简称及回复模板；保留同面板的现有凭据，恢复失败回滚，异常退出后启动时恢复原设置。
+- 等级项目页可按 QQ 与 Pad 实例读取、保存和暂停框架每日计划，执行时间使用上海时区，切换账号保留独立草稿。
+- 农场、路由、等级配置和账号计划保存时检查版本，拒绝旧页面覆盖新配置；冲突保留草稿，并提供读取最新设置入口。
 
 ### 4.1.0 · 2026-12-05
 
@@ -196,22 +213,22 @@ QQ 等级机器人集成到 `qqfarm-bot`，安装包同时包含农场面板和�
 ## 构建
 
 ```bash
-bash build.sh                 # 默认版本 4.1.0，一次生成三个平台的 TAR.GZ 插件包
-bash build.sh 4.1.0 all       # Linux amd64 + Linux arm64 + Windows amd64
-bash build.sh 4.1.0 linux     # 仅 Linux 双架构
-bash build.sh 4.1.0 windows   # 仅 Windows amd64（bin/qqfarm-bot.exe）
-# 单平台：bash build.sh 4.1.0 amd64
+bash build.sh                 # 默认版本 4.2.0，一次生成三个平台的 TAR.GZ 插件包
+bash build.sh 4.2.0 all       # Linux amd64 + Linux arm64 + Windows amd64
+bash build.sh 4.2.0 linux     # 仅 Linux 双架构
+bash build.sh 4.2.0 windows   # 仅 Windows amd64（bin/qqfarm-bot.exe）
+# 单平台：bash build.sh 4.2.0 amd64
 ```
 
 构建要求：Go 1.25+、Bash，以及 `tar`、`gzip`、`sha256sum` 等常用命令。`CGO_ENABLED=0`（脚本已设置）；Linux 产物为静态链接 ELF，不依赖容器 glibc；Windows 产物为 PE 可执行文件。
 
 默认在 `dist/` 生成以下三个可导入插件包，每个包另附同名 `.tar.gz.sha256` 校验文件：
 
-| 平台 | 插件包（以 4.1.0 为例） |
+| 平台 | 插件包（以 4.2.0 为例） |
 | --- | --- |
-| Linux amd64 | `qqfarm-bot-ipc-plugin-linux-amd64-4.1.0.tar.gz` |
-| Linux arm64 | `qqfarm-bot-ipc-plugin-linux-arm64-4.1.0.tar.gz` |
-| Windows amd64 | `qqfarm-bot-ipc-plugin-windows-amd64-4.1.0.tar.gz` |
+| Linux amd64 | `qqfarm-bot-ipc-plugin-linux-amd64-4.2.0.tar.gz` |
+| Linux arm64 | `qqfarm-bot-ipc-plugin-linux-arm64-4.2.0.tar.gz` |
+| Windows amd64 | `qqfarm-bot-ipc-plugin-windows-amd64-4.2.0.tar.gz` |
 
 三个包均将 `mengka-plugin.json` 放在压缩包根目录，入口位于 `bin/`；Linux 入口保留执行权限。Windows 包要求萌卡 NT 3.0.7 或更高版本。GitHub Release 同样直接提供这三个 `.tar.gz` 插件包及校验文件。
 
@@ -232,7 +249,7 @@ node test/ipc-host.mjs
 
 ## 安装
 
-框架管理端 → 插件 → 导入 `dist/qqfarm-bot-ipc-plugin-linux-amd64-4.1.0.tar.gz`。插件 ID 未变，导入后会替换原实例，数据目录 `/data` 保留。
+框架管理端 → 插件 → 导入 `dist/qqfarm-bot-ipc-plugin-linux-amd64-4.2.0.tar.gz`。插件 ID 未变，导入后会替换原实例，数据目录 `/data` 保留。
 
 ## 卸载/回滚
 
@@ -256,7 +273,7 @@ node test/ipc-host.mjs
 go vet ./...
 go test ./...
 # 有 C 编译器的环境运行：go test -race ./...
-bash build.sh 4.1.0 amd64
+bash build.sh 4.2.0 amd64
 node test/ipc-host.mjs
 # UI 测试依赖仅用于开发，Linux/CI 使用 Chromium
 npm install --no-save playwright@1.62.1

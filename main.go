@@ -76,6 +76,10 @@ func main() {
 	}
 	logf("插件已就绪，实例 %s，数据目录 %s", orDash(instanceID), orDash(dataDir))
 
+	if err := recoverSettingsRestore(dataDir); err != nil {
+		logf("恢复设置事务失败：%v", err)
+		return
+	}
 	cfg := LoadConfig(dataDir)
 	bridge := newBridge(cfg, ipc, dataDir)
 	ctx, cancel := context.WithCancel(context.Background())
