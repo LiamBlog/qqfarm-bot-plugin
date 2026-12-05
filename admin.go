@@ -107,13 +107,6 @@ func (a *Admin) stateView(historyLimit int, view string) map[string]any {
 	}
 
 	panels := a.panelsCached()
-	for _, panel := range panels {
-		if base, ok := panel["baseUrl"].(string); ok {
-			fails, alerting := a.bridge.alertInfo(base)
-			panel["fails"] = fails
-			panel["alert"] = alerting
-		}
-	}
 
 	panelMeta := []map[string]any{}
 	for _, p := range farm.Panels {
@@ -150,8 +143,6 @@ func (a *Admin) stateView(historyLimit int, view string) map[string]any {
 			"staleHours":             farm.StaleHours,
 			"autoRepair":             farm.AutoRepair,
 			"repairMinutes":          farm.RepairMinutes,
-			"webhook":                farm.Webhook,
-			"alertFails":             farm.AlertFails,
 			"panelStrategy":          farm.PanelStrategy,
 			"maxConcurrent":          farm.MaxConcurrent,
 			"circuitFails":           farm.CircuitFails,
@@ -431,7 +422,6 @@ func (a *Admin) serve(w http.ResponseWriter, r *http.Request, allowCORS bool) {
 				"enabled": farm.Enabled, "pushOnLogin": farm.PushOnLogin,
 				"refreshMinutes": farm.RefreshMinutes, "staleHours": farm.StaleHours,
 				"autoRepair": farm.AutoRepair, "repairMinutes": farm.RepairMinutes,
-				"webhook": farm.Webhook, "alertFails": farm.AlertFails,
 				"panelStrategy": farm.PanelStrategy, "maxConcurrent": farm.MaxConcurrent,
 				"circuitFails": farm.CircuitFails, "circuitCooldownMinutes": farm.CircuitCooldownMinutes,
 				"activePanel": farm.ActivePanel, "panels": panels,
@@ -473,12 +463,6 @@ func (a *Admin) serve(w http.ResponseWriter, r *http.Request, allowCORS bool) {
 		}
 		if _, ok := farm["repairMinutes"]; ok {
 			next.RepairMinutes = clampRepair(int(toFloat(farm["repairMinutes"])))
-		}
-		if v, ok := farm["webhook"].(string); ok {
-			next.Webhook = strings.TrimSpace(v)
-		}
-		if _, ok := farm["alertFails"]; ok {
-			next.AlertFails = clampAlert(int(toFloat(farm["alertFails"])))
 		}
 		if v, ok := farm["panelStrategy"].(string); ok {
 			next.PanelStrategy = normalizePanelStrategy(v)
@@ -587,12 +571,6 @@ func (a *Admin) serve(w http.ResponseWriter, r *http.Request, allowCORS bool) {
 		if _, ok := farm["repairMinutes"]; ok {
 			next.RepairMinutes = clampRepair(int(toFloat(farm["repairMinutes"])))
 		}
-		if v, ok := farm["webhook"].(string); ok {
-			next.Webhook = strings.TrimSpace(v)
-		}
-		if _, ok := farm["alertFails"]; ok {
-			next.AlertFails = clampAlert(int(toFloat(farm["alertFails"])))
-		}
 		if v, ok := farm["panelStrategy"].(string); ok {
 			next.PanelStrategy = normalizePanelStrategy(v)
 		}
@@ -613,8 +591,6 @@ func (a *Admin) serve(w http.ResponseWriter, r *http.Request, allowCORS bool) {
 				PushOnLogin:            boolPtr(next.PushOnLogin),
 				RefreshMinutes:         intPtr(next.RefreshMinutes),
 				StaleHours:             intPtr(next.StaleHours),
-				Webhook:                stringPtr(next.Webhook),
-				AlertFails:             intPtr(next.AlertFails),
 				PanelStrategy:          next.PanelStrategy,
 				MaxConcurrent:          next.MaxConcurrent,
 				CircuitFails:           next.CircuitFails,

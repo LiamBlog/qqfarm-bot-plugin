@@ -368,7 +368,7 @@ if(process.env.QQFARM_UI_NATIVE_HTML){mkdirSync(dirname(process.env.QQFARM_UI_NA
 const cleared = await managedFetch(`${BASE}/api/history_clear`, { method: 'POST' }).then(r => r.json()).catch(() => null)
 summarize('清空动态流', cleared?.ok === true && cleared.state.history.length === 0, '')
 
-/* ---------- 失败告警与重试队列 ---------- */
+/* ---------- 旧告警配置兼容与失败重试 ---------- */
 const hookHits = []
 const hookSrv = http.createServer((req, res) => {
   let raw = ''
@@ -383,23 +383,22 @@ await new Promise(r => hookSrv.listen(0, '127.0.0.1', r))
 const hookURL = `http://127.0.0.1:${hookSrv.address().port}/hook`
 
 const alertCfg = await managedFetch(`${BASE}/api/config`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ farm: { webhook: hookURL, alertFails: 1 } }) }).then(r => r.json()).catch(() => null)
-summarize('告警配置保存', alertCfg?.state?.config?.webhook === hookURL && alertCfg?.state?.config?.alertFails === 1, `alertFails=${alertCfg?.state?.config?.alertFails}`)
+summarize('旧告警配置忽略且不再返回', alertCfg?.ok === true && !Object.hasOwn(alertCfg.state.config,'webhook') && !Object.hasOwn(alertCfg.state.config,'alertFails'), '')
 
-forcedCode = `ALERT_FAIL_${Date.now()}`
+forcedCode = `RETRY_FAIL_${Date.now()}`
 failAll = true
 const badPush = await managedFetch(`${BASE}/api/push_all`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(r => r.json()).catch(() => null)
 await delay(1200)
 const alertState = await managedFetch(`${BASE}/api/state`).then(r => r.json()).catch(() => null)
-summarize('连续失败触发面板告警', badPush?.results?.some(r => !r.ok) && alertState?.panels?.[0]?.alert === true && alertState.panels[0].fails >= 1, `fails=${alertState?.panels?.[0]?.fails}`)
 summarize('失败任务进入重试队列', Array.isArray(alertState?.retries) && alertState.retries.length >= 1, `retries=${alertState?.retries?.length}`)
-summarize('Webhook 收到失败告警', hookHits.some(h => h.level === 'error' && String(h.title).includes('失败')), `hits=${hookHits.length}`)
+summarize('推送失败不再发送 Webhook', hookHits.length === 0, `hits=${hookHits.length}`)
 
 failAll = false
 const okPush = await managedFetch(`${BASE}/api/push`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"self_id":10001,"protocol_id":0}' }).then(r => r.json()).catch(() => null)
 await delay(1200)
 const recovered = await managedFetch(`${BASE}/api/state`).then(r => r.json()).catch(() => null)
-summarize('推送恢复后告警解除', okPush?.ok === true && recovered?.panels?.[0]?.alert === false, '')
-summarize('Webhook 收到恢复通知', hookHits.some(h => h.level === 'ok'), `hits=${hookHits.length}`)
+summarize('推送恢复成功且无旧告警状态', okPush?.ok === true && !Object.hasOwn(recovered?.panels?.[0]||{},'alert'), '')
+summarize('推送恢复不再发送 Webhook', hookHits.length === 0, `hits=${hookHits.length}`)
 hookSrv.close()
 
 /* 3.8 task, routing, wizard and persistent history contracts. */

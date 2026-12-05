@@ -72,6 +72,50 @@ func TestBundlePreviewRejectsStaleRestore(t *testing.T) {
 		t.Fatal(rec.Code, rec.Body.String())
 	}
 }
+
+func TestLegacyAlertSettingsDiscardedDuringBundleRestore(t *testing.T) {
+	a := bundleFixture(t)
+	portable, _ := json.Marshal(redactBundle(a.currentBundle()))
+	var legacy map[string]any
+	if err := json.Unmarshal(portable, &legacy); err != nil {
+		t.Fatal(err)
+	}
+	farm := legacy["farm"].(map[string]any)
+	farm["webhook"], farm["alertFails"] = "https://notify.test/retired-secret", 1
+	farm["repairMinutes"] = 45
+	request := map[string]any{"bundle": legacy}
+	post := func(route string) *httptest.ResponseRecorder {
+		raw, _ := json.Marshal(request)
+		response := httptest.NewRecorder()
+		a.handler(response, httptest.NewRequest("POST", route, strings.NewReader(string(raw))))
+		return response
+	}
+	preview := post("/api/backup/preview")
+	if preview.Code != 200 {
+		t.Fatal(preview.Code, preview.Body.String())
+	}
+	var confirmation map[string]any
+	if err := json.Unmarshal(preview.Body.Bytes(), &confirmation); err != nil {
+		t.Fatal(err)
+	}
+	request["expected"], request["fingerprint"] = confirmation["expected"], confirmation["fingerprint"]
+	if response := post("/api/backup/restore"); response.Code != 200 {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	if got := a.cfg.Get(); got.RepairMinutes != 45 || got.Panels[0].Token != "secret-token" {
+		t.Fatal("legacy backup did not preserve supported settings and credentials")
+	}
+	exported, _ := json.Marshal(a.currentBundle())
+	for _, removed := range []string{"webhook", "alertFails", "retired-secret"} {
+		if strings.Contains(string(exported), removed) || strings.Contains(preview.Body.String(), removed) {
+			t.Fatal("retired alert configuration retained or disclosed")
+		}
+	}
+	farm["unsupportedSetting"] = true
+	if response := post("/api/backup/preview"); response.Code != 400 {
+		t.Fatal("unrecognized settings must still be rejected", response.Code)
+	}
+}
 func TestRecoveryRollsBackOnlySettingsAndKeepsTasks(t *testing.T) {
 	a := bundleFixture(t)
 	before := a.currentBundle()

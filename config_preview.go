@@ -25,7 +25,7 @@ func farmFingerprint(f FarmConfig) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Configuration previews contain descriptions, never raw credentials or webhook URLs.
+// Configuration previews contain descriptions, never raw credentials.
 func previewConfigChanges(current, target FarmConfig) []configChange {
 	out := []configChange{}
 	clean := func(s string) string {
@@ -36,9 +36,6 @@ func previewConfigChanges(current, target FarmConfig) []configChange {
 						s = strings.ReplaceAll(s, secret, "[已隐藏]")
 					}
 				}
-			}
-			if f.Webhook != "" {
-				s = strings.ReplaceAll(s, f.Webhook, "[已隐藏]")
 			}
 		}
 		return strings.Map(func(r rune) rune {
@@ -59,15 +56,11 @@ func previewConfigChanges(current, target FarmConfig) []configChange {
 	add("Code 保鲜（小时）", current.StaleHours, target.StaleHours)
 	add("自动巡检", current.AutoRepair, target.AutoRepair)
 	add("巡检间隔（分钟）", current.RepairMinutes, target.RepairMinutes)
-	add("告警失败阈值", current.AlertFails, target.AlertFails)
 	add("面板策略", current.PanelStrategy, target.PanelStrategy)
 	add("推送并发", current.MaxConcurrent, target.MaxConcurrent)
 	add("熔断失败阈值", current.CircuitFails, target.CircuitFails)
 	add("熔断冷却（分钟）", current.CircuitCooldownMinutes, target.CircuitCooldownMinutes)
 	add("默认面板序号", current.ActivePanel+1, target.ActivePanel+1)
-	if current.Webhook != target.Webhook {
-		out = append(out, configChange{"通知 Webhook", "当前值（已隐藏）", "备份值（已隐藏）"})
-	}
 	host := func(raw string) string {
 		u, err := url.Parse(raw)
 		if err != nil {

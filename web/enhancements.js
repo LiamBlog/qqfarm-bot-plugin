@@ -278,7 +278,7 @@ function installHandlers(){
   if(settingsSaving||configRestoring||!$('cfg').reportValidity())return;settingsSaving=true;syncConfigActions();
   const b=$('btnSave'),revision=settingsRevision,label=b.innerHTML;b.disabled=true;b.textContent='保存中…';b.setAttribute('aria-busy','true');
   try{
-   const j=await api('api/config',{expectedRevision:settingsBaseRevision,farm:{enabled:$('f_enabled').checked,pushOnLogin:$('f_pushOnLogin').checked,refreshMinutes:Number($('f_refreshMinutes').value)||0,staleHours:Number($('f_staleHours').value)||0,panelStrategy:$('f_panelStrategy').value,maxConcurrent:Number($('f_maxConcurrent').value)||2,circuitFails:Number($('f_circuitFails').value)||5,circuitCooldownMinutes:Number($('f_circuitCooldownMinutes').value)||5,autoRepair:$('f_autoRepair').checked,repairMinutes:Number($('f_repairMinutes').value)||30,alertFails:Number($('f_alertFails').value)||3,webhook:$('f_webhook').value.trim()}});
+   const j=await api('api/config',{expectedRevision:settingsBaseRevision,farm:{enabled:$('f_enabled').checked,pushOnLogin:$('f_pushOnLogin').checked,refreshMinutes:Number($('f_refreshMinutes').value)||0,staleHours:Number($('f_staleHours').value)||0,panelStrategy:$('f_panelStrategy').value,maxConcurrent:Number($('f_maxConcurrent').value)||2,circuitFails:Number($('f_circuitFails').value)||5,circuitCooldownMinutes:Number($('f_circuitCooldownMinutes').value)||5,autoRepair:$('f_autoRepair').checked,repairMinutes:Number($('f_repairMinutes').value)||30}});
    if(revision===settingsRevision){settingsDirty=false;$('saveRow').classList.remove('dirty-on')}
    if(j.state){settingsBaseRevision=j.state.config_revision||'';render(j.state);}
    toast(settingsDirty?'本次设置已保存，保存期间的新修改尚未保存':'设置已保存，立即生效');

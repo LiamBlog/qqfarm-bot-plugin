@@ -111,10 +111,6 @@ type Bridge struct {
 	retrying  map[string]bool
 	retryInfo map[string]map[string]any
 
-	alertMu    sync.Mutex
-	panelFails map[string]int
-	alertOn    map[string]bool
-
 	circuitMu sync.Mutex
 	circuits  map[string]panelCircuit
 }
@@ -137,8 +133,6 @@ func newBridge(cfg *Config, ipc *IPC, dataDir string) *Bridge {
 		pushing:             map[string]bool{},
 		retrying:            map[string]bool{},
 		retryInfo:           map[string]map[string]any{},
-		panelFails:          map[string]int{},
-		alertOn:             map[string]bool{},
 	}
 	b.loadState()
 	b.ops = newOperations(b)
@@ -631,7 +625,6 @@ func (b *Bridge) pushAccountTracked(bot Bot, index int) (map[string]any, error) 
 	if busy, _ := res["busy"].(bool); busy {
 		return res, err
 	}
-	b.trackPush(index, err)
 	return res, err
 }
 
@@ -965,7 +958,6 @@ func (b *Bridge) recordPanelCircuit(index int, err error, latency time.Duration)
 		b.circuitMu.Unlock()
 		if wasOpen {
 			b.LogActivity("panel", fmt.Sprintf("面板「%s」熔断已解除", label), "健康检查或推送已恢复", nil)
-			b.notify("面板已恢复", fmt.Sprintf("面板「%s」已恢复自动推送", label), "ok")
 		}
 		return false
 	}
@@ -985,75 +977,8 @@ func (b *Bridge) recordPanelCircuit(index int, err error, latency time.Duration)
 			reason = reason[:160]
 		}
 		b.LogActivity("panel", fmt.Sprintf("面板「%s」已暂时熔断", label), fmt.Sprintf("连续失败 %d 次，%d 分钟后自动恢复探测：%s", h.Failures, cooldown/60_000, reason), nil)
-		b.notify("面板自动熔断", fmt.Sprintf("面板「%s」连续失败 %d 次，已暂停自动推送", label, h.Failures), "error")
 	}
 	return opened
-}
-
-// trackPush 更新面板连续失败计数；达到阈值时触发一次告警，恢复后自动清除。
-func (b *Bridge) trackPush(index int, err error) {
-	panels := b.Panels()
-	if index < 0 || index >= len(panels) {
-		return
-	}
-	panel := panels[index]
-	limit := b.cfg.Get().AlertFails
-	if limit <= 0 {
-		limit = 3
-	}
-	if err == nil {
-		b.alertMu.Lock()
-		was := b.alertOn[panel.BaseURL]
-		delete(b.panelFails, panel.BaseURL)
-		delete(b.alertOn, panel.BaseURL)
-		b.alertMu.Unlock()
-		if was {
-			b.LogActivity("panel", fmt.Sprintf("面板「%s」推送已恢复正常", panel.Label), "", nil)
-			b.notify("面板推送恢复", fmt.Sprintf("面板「%s」已恢复接收推送", panel.Label), "ok")
-		}
-		return
-	}
-	b.alertMu.Lock()
-	b.panelFails[panel.BaseURL]++
-	fails := b.panelFails[panel.BaseURL]
-	fire := fails >= limit && !b.alertOn[panel.BaseURL]
-	if fire {
-		b.alertOn[panel.BaseURL] = true
-	}
-	b.alertMu.Unlock()
-	if fire {
-		reason := err.Error()
-		if len(reason) > 160 {
-			reason = reason[:160]
-		}
-		fail := false
-		b.LogActivity("panel", fmt.Sprintf("面板「%s」连续 %d 次推送失败", panel.Label, fails), reason, &fail)
-		b.notify("推送连续失败", fmt.Sprintf("面板「%s」连续 %d 次推送失败：%s", panel.Label, fails, reason), "error")
-	}
-}
-
-// raiseAlert 重试耗尽等场景直接告警（同一面板只提醒一次，成功推送后复位）。
-func (b *Bridge) raiseAlert(index int, reason string) {
-	panels := b.Panels()
-	if index < 0 || index >= len(panels) {
-		return
-	}
-	panel := panels[index]
-	b.alertMu.Lock()
-	if b.alertOn[panel.BaseURL] {
-		b.alertMu.Unlock()
-		return
-	}
-	b.alertOn[panel.BaseURL] = true
-	b.alertMu.Unlock()
-	b.notify("推送持续失败", fmt.Sprintf("面板「%s」%s", panel.Label, reason), "error")
-}
-
-// alertInfo 返回某面板的连续失败次数与告警状态。
-func (b *Bridge) alertInfo(baseURL string) (int, bool) {
-	b.alertMu.Lock()
-	defer b.alertMu.Unlock()
-	return b.panelFails[baseURL], b.alertOn[baseURL]
 }
 
 // RetryQueue 返回当前排队中的失败重试任务。
@@ -1078,49 +1003,6 @@ func (b *Bridge) RetryQueue() []map[string]any {
 		out = append(out, cp)
 	}
 	return out
-}
-
-// notify 异步 POST 告警到用户配置的 Webhook；失败只记日志，不影响主流程。
-func (b *Bridge) notify(title, detail, level string) {
-	url := strings.TrimSpace(b.cfg.Get().Webhook)
-	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
-		return
-	}
-	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				logf("告警通知 panic：%v", r)
-			}
-		}()
-		payload := map[string]any{
-			"title": title, "detail": detail, "level": level,
-			"text":   title + "\n" + detail,
-			"plugin": pluginID, "version": version, "instance": instanceID,
-			"time": time.Now().UnixMilli(),
-		}
-		data, err := json.Marshal(payload)
-		if err != nil {
-			logf("告警通知序列化失败：%v", err)
-			return
-		}
-		req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(data))
-		if err != nil {
-			logf("告警通知构造失败：%v", err)
-			return
-		}
-		req.Header.Set("Content-Type", "application/json")
-		client := &http.Client{Timeout: 6 * time.Second}
-		resp, err := client.Do(req)
-		if err != nil {
-			logf("告警通知发送失败：%v", err)
-			return
-		}
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 2048))
-		resp.Body.Close()
-		if resp.StatusCode >= 300 {
-			logf("告警通知失败：HTTP %d", resp.StatusCode)
-		}
-	}()
 }
 
 func (b *Bridge) TestPanel(index int) (map[string]any, error) {
@@ -1243,9 +1125,6 @@ func (b *Bridge) PanelStatusEach(publish func(int, map[string]any)) []map[string
 			}
 			b.panelState[panel.BaseURL] = nowOK
 			b.stateMu.Unlock()
-			fails, alerting := b.alertInfo(panel.BaseURL)
-			item["fails"] = fails
-			item["alert"] = alerting
 			circuit := b.panelCircuitInfo(panel.BaseURL)
 			item["circuitFailures"] = circuit.Failures
 			item["circuitOpen"] = circuit.OpenedUntil > time.Now().UnixMilli()

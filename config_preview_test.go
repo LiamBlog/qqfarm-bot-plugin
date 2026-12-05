@@ -16,7 +16,6 @@ func TestBackupPreviewRedactsSecretsAndRejectsStaleConfirmation(t *testing.T) {
 	f := cfg.Get()
 	f.Enabled = false
 	f.Panels = []Panel{{Label: "Old", BaseURL: "http://old.test", Token: "old-sensitive-token", AuthMode: "token"}}
-	f.Webhook = "https://notify.test/secret-old"
 	if err := cfg.Set(f); err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +23,6 @@ func TestBackupPreviewRedactsSecretsAndRejectsStaleConfirmation(t *testing.T) {
 	f.Panels[0].Label = "New"
 	f.Panels[0].Token = "new-sensitive-token"
 	f.MaxConcurrent = 4
-	f.Webhook = "https://notify.test/secret-new"
 	if err := cfg.Set(f); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +35,7 @@ func TestBackupPreviewRedactsSecretsAndRejectsStaleConfirmation(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("preview %d %s", rec.Code, rec.Body.String())
 	}
-	for _, secret := range []string{"old-sensitive-token", "new-sensitive-token", "https://notify.test/secret-old", "https://notify.test/secret-new"} {
+	for _, secret := range []string{"old-sensitive-token", "new-sensitive-token"} {
 		if strings.Contains(rec.Body.String(), secret) {
 			t.Fatal("preview disclosed a credential")
 		}

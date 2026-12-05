@@ -76,7 +76,16 @@ export function matchesProof(value, proof) {
   });
 }
 const accountHash = s => digest((s.accounts || []).map(a => `${a.self_id}:${a.protocol_id}`).sort());
-const baseline = s => ({ config: configProof(s.config), accounts: accountHash(s), routing: digest(s.routing), dataPath: digest(s.data_path) });
+const baseline = (s, targetVersion) => {
+  const config = { ...s.config };
+  const [major, minor, patch] = targetVersion.split(/[.-]/).slice(0, 3).map(Number);
+  // 4.2.1 retires only these two top-level fields; preserve all other settings.
+  if (major > 4 || (major === 4 && (minor > 2 || (minor === 2 && patch >= 1)))) {
+    delete config.webhook;
+    delete config.alertFails;
+  }
+  return { config: configProof(config), accounts: accountHash(s), routing: digest(s.routing), dataPath: digest(s.data_path) };
+};
 
 // Authenticated headers are passed through stdin for curl, never argv or files.
 export function createClient({ origin, cookie, proxy, timeoutMs = 180000 }) {
@@ -192,7 +201,7 @@ export async function deploy(options, dependencies = {}) {
     if (!checkpoint && i.release.version === pkg.version) throw Error('Target is already installed; the original data baseline is unavailable for this checkpoint');
     let s = await state();
     if (active(s)) throw Error('Push tasks are active; retry after they finish');
-    checkpoint = { schema: 1, origin, instance: id, previousVersion: i.release.version, targetVersion: pkg.version, packageSha256: pkg.sha256, baseline: baseline(s), importAttempted: false, importResolved: false };
+    checkpoint = { schema: 1, origin, instance: id, previousVersion: i.release.version, targetVersion: pkg.version, packageSha256: pkg.sha256, baseline: baseline(s, pkg.version), importAttempted: false, importResolved: false };
     await save('preflight');
     if(pkg.platform.startsWith('linux/')){
       const probe = await client.request('POST', managed + '/docker/check', {});

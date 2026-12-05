@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -73,10 +74,6 @@ type FarmConfig struct {
 	RepairMinutes  int     `json:"repairMinutes"`
 	Panels         []Panel `json:"panels"`
 	ActivePanel    int     `json:"activePanel"`
-	// Webhook 失败/恢复通知地址（可选，兼容飞书等自定义机器人）。
-	Webhook string `json:"webhook,omitempty"`
-	// AlertFails 同一面板连续推送失败多少次后告警。
-	AlertFails int `json:"alertFails"`
 	// PanelStrategy 自动任务的面板选择：broadcast / primary_backup / first_available。
 	PanelStrategy string `json:"panelStrategy"`
 	// MaxConcurrent 全局推送并发数，范围 1–8。
@@ -85,6 +82,25 @@ type FarmConfig struct {
 	CircuitFails int `json:"circuitFails"`
 	// CircuitCooldownMinutes 熔断后等待多久再允许自动探测。
 	CircuitCooldownMinutes int `json:"circuitCooldownMinutes"`
+}
+
+// Older settings backups may contain removed alert fields. Accept and discard
+// only those fields while retaining strict validation of the remaining schema.
+func (f *FarmConfig) UnmarshalJSON(data []byte) error {
+	type farmConfig FarmConfig
+	value := farmConfig(*f)
+	legacy := struct {
+		*farmConfig
+		Webhook    json.RawMessage `json:"webhook"`
+		AlertFails json.RawMessage `json:"alertFails"`
+	}{farmConfig: &value}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&legacy); err != nil {
+		return err
+	}
+	*f = FarmConfig(value)
+	return nil
 }
 
 type Config struct {
@@ -105,8 +121,6 @@ type rawFarm struct {
 	RepairMinutes          *int    `json:"repairMinutes"`
 	Panels                 []Panel `json:"panels"`
 	ActivePanel            *int    `json:"activePanel"`
-	Webhook                *string `json:"webhook"`
-	AlertFails             *int    `json:"alertFails"`
 	PanelStrategy          string  `json:"panelStrategy"`
 	MaxConcurrent          int     `json:"maxConcurrent"`
 	CircuitFails           int     `json:"circuitFails"`
@@ -161,7 +175,6 @@ func migrateFarm(raw rawFarm) FarmConfig {
 		Enabled:                true,
 		PushOnLogin:            true,
 		RepairMinutes:          30,
-		AlertFails:             3,
 		PanelStrategy:          "broadcast",
 		MaxConcurrent:          2,
 		CircuitFails:           5,
@@ -186,12 +199,6 @@ func migrateFarm(raw rawFarm) FarmConfig {
 	if raw.RepairMinutes != nil {
 		farm.RepairMinutes = clampRepair(*raw.RepairMinutes)
 	}
-	if raw.Webhook != nil {
-		farm.Webhook = strings.TrimSpace(*raw.Webhook)
-	}
-	if raw.AlertFails != nil {
-		farm.AlertFails = clampAlert(*raw.AlertFails)
-	}
 	farm.PanelStrategy = normalizePanelStrategy(raw.PanelStrategy)
 	farm.MaxConcurrent = clampConcurrent(raw.MaxConcurrent)
 	farm.CircuitFails = clampCircuitFails(raw.CircuitFails)
@@ -213,7 +220,7 @@ func migrateFarm(raw rawFarm) FarmConfig {
 }
 
 func defaultFarm() FarmConfig {
-	return FarmConfig{Enabled: true, PushOnLogin: true, RepairMinutes: 30, AlertFails: 3, PanelStrategy: "broadcast", MaxConcurrent: 2, CircuitFails: 5, CircuitCooldownMinutes: 5, Panels: []Panel{}}
+	return FarmConfig{Enabled: true, PushOnLogin: true, RepairMinutes: 30, PanelStrategy: "broadcast", MaxConcurrent: 2, CircuitFails: 5, CircuitCooldownMinutes: 5, Panels: []Panel{}}
 }
 
 // clampRefresh 定时刷新下限 5 分钟：低于该值会不断重启面板会话，容易触发风控。
@@ -250,17 +257,6 @@ func clampRepair(v int) int {
 	}
 	if v > 1440 {
 		return 1440
-	}
-	return v
-}
-
-// clampAlert 连续失败告警阈值：1–10 次，0 视为默认 3。
-func clampAlert(v int) int {
-	if v <= 0 {
-		return 3
-	}
-	if v > 10 {
-		return 10
 	}
 	return v
 }
@@ -309,7 +305,6 @@ func normalizeFarm(farm FarmConfig) FarmConfig {
 	farm.MaxConcurrent = clampConcurrent(farm.MaxConcurrent)
 	farm.CircuitFails = clampCircuitFails(farm.CircuitFails)
 	farm.CircuitCooldownMinutes = clampCircuitCooldown(farm.CircuitCooldownMinutes)
-	farm.AlertFails = clampAlert(farm.AlertFails)
 	farm.RepairMinutes = clampRepair(farm.RepairMinutes)
 	farm.RefreshMinutes = clampRefresh(farm.RefreshMinutes)
 	farm.StaleHours = clampStale(farm.StaleHours)

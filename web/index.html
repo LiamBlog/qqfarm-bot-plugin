@@ -208,8 +208,6 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
   .notice .mini-btn:hover {color:var(--warn); background:var(--warn-soft); border-color:var(--warn)}
   #farmState {cursor:pointer}
   #farmState:hover {border-color:var(--accent)}
-  #alertBadge {display:none; cursor:pointer; color:var(--err); background:var(--err-soft); border-color:color-mix(in srgb, var(--err) 26%, transparent)}
-  #alertBadge.show {display:inline-flex}
 @keyframes float { 0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)} }
 
 
@@ -764,7 +762,6 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
       <div class="head-status">
       <span class="badge" id="ipcState"><span class="dot on"></span>IPC 已连接</span>
       <span class="badge" id="farmState" title="点击查看面板状态"><span class="dot mid"></span>面板检测中</span>
-      <span class="badge" id="alertBadge" title="连续推送失败，点击查看面板"><span class="dot off"></span><span id="alertText">告警</span></span>
       </div>
       <div class="head-controls">
       <button class="btn icon-only" id="btnTheme" title="切换主题（自动 / 浅色 / 深色）"></button>
@@ -981,13 +978,6 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
           <div class="field"><input type="number" id="f_staleHours" min="0" max="168"><small>在线账号 Code 超过 N 小时自动重推一次（0 关闭）；仅重推已推送过的账号，不会新增</small></div>
         </fieldset>
         <fieldset class="settings-group">
-          <legend>高级设置 · 失败告警</legend>
-          <label for="f_alertFails">告警阈值</label>
-          <div class="field"><input type="number" id="f_alertFails" min="1" max="10"><small>同一面板连续推送失败 N 次后触发告警；失败会自动按 30 秒 / 2 分钟 / 5 分钟重试，面板恢复后自动解除</small></div>
-          <label for="f_webhook">Webhook</label>
-          <div class="field"><input type="url" id="f_webhook" placeholder="https://example.com/hook"><small>可选。失败与恢复时向该地址 POST JSON（title / detail / level / text / time），适用于自定义机器人或中转服务</small></div>
-        </fieldset>
-        <fieldset class="settings-group">
           <legend>运维设置 · 多面板与熔断</legend>
           <label for="f_panelStrategy">自动面板策略</label>
           <div class="field"><select id="f_panelStrategy"><option value="broadcast">广播：推送全部目标面板</option><option value="primary_backup">主备：优先级最高的可用面板</option><option value="first_available">首个可用：只推送一个面板</option></select><small>主备按面板优先级选择，首个可用按路由顺序选择；手动推送仍可指定目标。</small></div>
@@ -1145,7 +1135,7 @@ function showTab(name) {
   const TAB_SUBS = {
     accounts: '萌卡账号总览、在线状态与批量推送',
     panels: '多面板接入、账号映射与推送目标',
-    activity: '推送记录、上下线事件与失败告警',
+    activity: '推送记录、上下线事件与重试任务',
     settings: '推送参数、账号来源与实例信息',
     levelup: '机器人账号、补挂设置、项目和私聊模板',
   }
@@ -1195,7 +1185,6 @@ if(openLevelup){
 // 空面板引导 + 顶部状态徽章跳转
 set('btnGoPanels', b => b.onclick = () => showTab('panels'))
 set('farmState', el => el.onclick = () => showTab('panels'))
-set('alertBadge', el => el.onclick = () => showTab('panels'))
 // 账号筛选：全部 / 仅在线
 document.querySelectorAll('.chip[data-filter]').forEach(c => c.onclick = () => {
   accFilter = c.dataset.filter
@@ -1688,11 +1677,6 @@ function render(s){
       else if(panels.some(p=>p.checking)) el.innerHTML='<span class="dot"></span>面板检测中'
       else el.innerHTML='<span class="dot off"></span>面板均不可达'
     })
-    const alerts=panels.filter(p=>p.alert)
-    set('alertBadge', el => {
-      el.classList.toggle('show', alerts.length>0)
-      if(alerts.length) $('alertText').textContent=`${alerts.length} 个面板告警`
-    })
     set('retryHint', el => {
       const rs=Array.isArray(s.retries)?s.retries:[]
       if(!rs.length){ el.textContent=''; return }
@@ -1719,7 +1703,6 @@ function render(s){
     const okPanels=panels.filter(p=>p.ok).length
     set('greetSub', e=>e.textContent = !hasPanelCfg ? '还没有接入面板，账号 Code 暂时无处推送'
       : !cfg.enabled ? '推送未启用，面板已就绪'
-      : alerts.length ? `${alerts.length} 个面板告警，需要尽快处理`
       : panels.some(p=>p.checking) ? '面板正在后台检测，账号操作已就绪'
       : okPanels===panels.length ? '所有面板连接正常'
       : `${panels.length-okPanels} 个面板不可达`)
@@ -1910,8 +1893,6 @@ function render(s){
     set('f_staleHours', e => e.value=cfg.staleHours??0)
     set('f_autoRepair', e => e.checked=!!cfg.autoRepair)
     set('f_repairMinutes', e => e.value=cfg.repairMinutes??30)
-    set('f_alertFails', e => e.value=cfg.alertFails??3)
-    set('f_webhook', e => e.value=cfg.webhook||'')
     set('f_panelStrategy', e => e.value=cfg.panelStrategy||'broadcast')
     set('f_maxConcurrent', e => e.value=cfg.maxConcurrent??2)
     set('f_circuitFails', e => e.value=cfg.circuitFails??5)
@@ -2313,8 +2294,6 @@ set('btnSave', b => b.onclick=async ()=>{
       circuitCooldownMinutes:Number($('f_circuitCooldownMinutes')?.value)||5,
       autoRepair:$('f_autoRepair')?.checked,
       repairMinutes:Number($('f_repairMinutes')?.value)||30,
-      alertFails:Number($('f_alertFails')?.value)||3,
-      webhook:($('f_webhook')?.value||'').trim(),
     }})
     toast('设置已保存，立即生效')
     set('saveRow', r => r.classList.remove('dirty-on'))

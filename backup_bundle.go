@@ -56,7 +56,6 @@ func redactBundle(b SettingsBundle) SettingsBundle {
 		b.Farm.Panels[i].Password = ""
 		b.Farm.Panels[i].Token = ""
 	}
-	b.Farm.Webhook = ""
 	if b.Levelup != nil {
 		c := *b.Levelup
 		c.DataDir = ""
@@ -117,9 +116,6 @@ func prepareBundle(b SettingsBundle, current SettingsBundle) (SettingsBundle, er
 				}
 			}
 		}
-	}
-	if b.Farm.Webhook == "" {
-		b.Farm.Webhook = current.Farm.Webhook
 	}
 	b.Farm = normalizeFarm(b.Farm)
 	b.ExportedAt = 0

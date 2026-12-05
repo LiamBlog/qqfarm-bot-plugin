@@ -43,6 +43,22 @@ test('an active server import is neither replayed nor interrupted by recovery',a
 test('resume after installation only verifies; no second upload',async t=>{const x=await setup(t);await deploy(x.options,x.deps);const before=x.calls.length;await deploy(x.options,x.deps);assert(x.calls.slice(before).every(c=>c.method==='GET'));assert.equal(x.calls.filter(c=>c.method==='UPLOAD').length,1);});
 test('resume starts an installed stopped target without reimporting',async t=>{const x=await setup(t);await deploy(x.options,x.deps);Object.assign(x.current,{state:'stopped',process_running:false,connected:false});const before=x.calls.length;await deploy(x.options,x.deps);assert.equal(x.calls.slice(before).filter(c=>c.action==='start').length,1);assert.equal(x.calls.filter(c=>c.method==='UPLOAD').length,1);});
 test('a preservation mismatch cannot be reported as success',async t=>{const x=await setup(t,'changed-config');await assert.rejects(deploy(x.options,x.deps),/preserved configuration/);assert(!x.events.some(e=>e.event==='deployment_verified'));assert.equal(JSON.parse(await fs.readFile(x.options.stateFile,'utf8')).phase,'needs-inspection');});
+
+for(const target of ['4.2.0','4.2.1'])for(const removeSupported of [false,true])test(`alert removal migration to ${target}, supported field removed=${removeSupported}`,async t=>{
+ const x=await setup(t);x.pkg.version=target;
+ const request=x.deps.client.request,upload=x.deps.client.upload;let installed=false;
+ x.deps.client.upload=async(...args)=>{const r=await upload(...args);x.current.release.version=target;installed=true;return r;};
+ x.deps.client.request=async(...args)=>{
+  const r=await request(...args);
+  if(args[0]==='GET'&&args[1].includes('/web/api/state')){
+   if(!installed)Object.assign(r.json.config,{webhook:'https://notify.test/private',alertFails:3});
+   else if(removeSupported)delete r.json.config.enabled;
+  }
+  return r;
+ };
+ if(target==='4.2.1'&&!removeSupported)assert.equal((await deploy(x.options,x.deps)).configPreserved,true);
+ else await assert.rejects(deploy(x.options,x.deps),/preserved configuration/);
+});
 test('checkpoint lock excludes concurrent deployment',async t=>{const x=await setup(t);await fs.writeFile(x.options.stateFile+'.lock',String(process.pid));await assert.rejects(deploy(x.options,x.deps),/still active/);assert(x.calls.every(c=>c.method==='GET'));});
 test('a changed package is rejected before stopping',async t=>{const x=await setup(t);let reads=0;x.deps.readPackage=async()=>({...x.pkg,sha256:++reads===1?x.pkg.sha256:'b'.repeat(64)});await assert.rejects(deploy(x.options,x.deps),/Package changed/);assert(!x.calls.some(c=>c.action==='stop'));});
 test('proof permits new migration fields but preserves old values and array sizes',()=>{const value={enabled:true,panels:[{hasToken:true}],empty:{}};const proof=configProof(value);assert(matchesProof({...value,newField:2,panels:[{hasToken:true,paused:false}]},proof));assert(!matchesProof({...value,enabled:false},proof));assert(!matchesProof({...value,panels:[]},proof));assert(!matchesProof({...value,empty:null},proof));assert(!JSON.stringify(proof).includes('hasToken":true'));});
