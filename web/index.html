@@ -1025,14 +1025,14 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
   <div class="row"><label for="pf_authMode">认证方式</label>
     <select id="pf_authMode">
       <option value="auto">自动识别</option>
-      <option value="admin">404 密码登录</option>
-      <option value="token">404 我的 Token</option>
+      <option value="admin">密码登录</option>
+      <option value="token">我的 Token</option>
       <option value="code">旧版访问码</option>
     </select>
   </div>
   <div class="row" id="row_accessCode"><label for="pf_accessCode">访问 Code</label><input type="password" id="pf_accessCode" autocomplete="new-password" placeholder="旧版 qq-farm-bot 的访问 Code（编辑可留空保持不变）"></div>
-  <div class="row" id="row_username"><label for="pf_username">404 用户名</label><input type="text" id="pf_username" autocomplete="username" spellcheck="false" placeholder="qq-farm-bot-404 管理员用户名；旧版面板留空"></div>
-  <div class="row" id="row_password"><label for="pf_password">404 密码</label><input type="password" id="pf_password" autocomplete="new-password" placeholder="仅 404 版面板需要；编辑可留空保持不变"></div>
+  <div class="row" id="row_username"><label for="pf_username">用户名</label><input type="text" id="pf_username" autocomplete="username" spellcheck="false" placeholder="面板管理员用户名；旧版面板留空"></div>
+  <div class="row" id="row_password"><label for="pf_password">密码</label><input type="password" id="pf_password" autocomplete="new-password" placeholder="密码登录时填写；编辑可留空保持不变"></div>
   <div class="row" id="row_token"><label for="pf_token">我的 Token</label><input type="password" id="pf_token" autocomplete="off" spellcheck="false" placeholder="粘贴面板左下角「我的 Token」；免密码直连"></div>
   <div class="pf-hint">旧版 qq-farm-bot 填访问 Code；qq-farm-bot-404 填用户名密码，或粘贴面板左下角「我的 Token」。Token 随面板重启/退出登录失效，失效后重新粘贴即可。</div>
   <div class="btns">
@@ -2019,9 +2019,9 @@ function renderPanels(s){
     const accs=p.accounts||[], stopped=accs.filter(a=>a.running===false).length
     const accSummary=`<span class="pill ${stopped?'y':'n'}" title="面板内账号${stopped?`，其中 ${stopped} 个已停止`:''}">${accs.length} 账号${stopped?` · ${stopped} 停止`:''}</span>`
     const modeChip=p.mode==='token'
-      ?`<span class="pill n mode-chip" title="qq-farm-bot-404：使用「我的 Token」直连">Token</span>`
+      ?`<span class="pill n mode-chip" title="使用「我的 Token」直连">Token</span>`
       :(p.mode==='admin'
-        ?`<span class="pill n mode-chip" title="qq-farm-bot-404 管理员登录${p.username?'：'+esc(p.username):''}">管理员</span>`
+        ?`<span class="pill n mode-chip" title="密码登录${p.username?'：'+esc(p.username):''}">管理员</span>`
         :`<span class="pill n mode-chip" title="旧版 qq-farm-bot：访问 Code 登录">访问码</span>`)
     const authWarn=false?`<span class="pill y mode-chip">未配置${p.mode==='token'?' Token':(p.mode==='admin'?'密码':'访问 Code')}</span>`:''
     const codeText=a=>a.running===false?'已停止':'已接入'
@@ -2118,7 +2118,7 @@ async function panelAction(act, i){
     $('pf_accessCode').placeholder='留空保持原 Code 不变'
     $('pf_username').value=p.username||''
     $('pf_password').value=''
-    $('pf_password').placeholder=p.hasPassword?'留空保持原密码不变':'仅 404 版面板需要'
+    $('pf_password').placeholder=p.hasPassword?'留空保持原密码不变':'密码登录时填写'
     $('pf_token').value=''
     $('pf_token').placeholder=p.hasToken?'已保存 Token，留空保持不变':'粘贴面板左下角「我的 Token」'
     const mode=p.authMode||p.mode||'auto'
@@ -2162,7 +2162,7 @@ set('btnAddPanel', b => b.onclick=()=>{
   for(const id of ['pf_label','pf_baseUrl','pf_accessCode','pf_username','pf_password','pf_token']) set(id,e=>e.value='')
   set('pf_priority',e=>e.value=(STATE?.config?.panels?.length||0)+1)
   set('pf_accessCode', e => e.placeholder='旧版 qq-farm-bot 的访问 Code')
-  set('pf_password', e => e.placeholder='仅 404 版面板需要')
+  set('pf_password', e => e.placeholder='密码登录时填写')
   set('pf_token', e => e.placeholder='粘贴面板左下角「我的 Token」')
   set('pf_authMode', e => e.value='auto')
   syncPanelAuth()
@@ -2180,10 +2180,10 @@ set('pfSave', b => b.onclick=async ()=>{
   const picked=$('pf_authMode')?.value||'auto'
   const auth=picked==='auto'?(token?'token':(username?'admin':(accessCode?'code':''))):picked
   if(!auth) return toast('请填写访问 Code、管理员密码，或粘贴「我的 Token」',false)
-  if(auth==='token' && !token && !old?.hasToken) return toast('请粘贴 404 面板左下角的「我的 Token」',false)
-  if(auth==='admin' && !username) return toast('请填写 404 面板管理员用户名',false)
+  if(auth==='token' && !token && !old?.hasToken) return toast('请粘贴面板左下角的「我的 Token」',false)
+  if(auth==='admin' && !username) return toast('请填写面板管理员用户名',false)
   if(auth==='admin' && !password && !(old?.hasPassword && username===old.username))
-    return toast(editingPanel>=0?'修改 404 用户名后需重新填写密码':'请填写 404 面板管理员密码',false)
+    return toast(editingPanel>=0?'修改用户名后需重新填写密码':'请填写面板管理员密码',false)
   if(auth==='code' && !accessCode && !old?.hasCode) return toast('请填写旧版面板的访问 Code',false)
   const item={label:label||`FARM${meta.length+1}`,baseUrl,priority,authMode:picked,accessCode,username,password,token}
   if(editingPanel===-2) meta.push(item)
