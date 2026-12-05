@@ -30,9 +30,16 @@ func prepareAdminAssets() map[string]*adminAsset {
 			}
 			return b
 		}
-		page, css, js := read("index.html"), read("enhancements.css"), read("enhancements.js")
-		page = bytes.Replace(page, []byte(`<link rel="stylesheet" href="enhancements.css">`), append(append([]byte("<style>\n"), css...), []byte("\n</style>")...), 1)
-		page = bytes.Replace(page, []byte(`<script src="enhancements.js"></script>`), append(append([]byte("<script>\n"), js...), []byte("\n</script>")...), 1)
+		page := read("index.html")
+		page = bytes.Replace(page, []byte("<!-- LEVELUP_PANEL -->"), read("levelup.html"), 1)
+		cssFiles := []string{"enhancements.css", "levelup.css"}
+		jsFiles := []string{"enhancements.js", "levelup.js"}
+		for _, name := range cssFiles {
+			page = bytes.Replace(page, []byte(fmt.Sprintf(`<link rel="stylesheet" href="%s">`, name)), append(append([]byte("<style>\n"), read(name)...), []byte("\n</style>")...), 1)
+		}
+		for _, name := range jsFiles {
+			page = bytes.Replace(page, []byte(fmt.Sprintf(`<script src="%s"></script>`, name)), append(append([]byte("<script>\n"), read(name)...), []byte("\n</script>")...), 1)
+		}
 		makeAsset := func(body []byte, mime string) *adminAsset {
 			var compressed bytes.Buffer
 			w, err := gzip.NewWriterLevel(&compressed, gzip.BestCompression)
@@ -49,7 +56,13 @@ func prepareAdminAssets() map[string]*adminAsset {
 			return &adminAsset{plain: body, zipped: zipped, contentType: mime, etag: fmt.Sprintf(`"%x"`, sha256.Sum256(body)), gzipETag: fmt.Sprintf(`"%x"`, sha256.Sum256(zipped))}
 		}
 		html := makeAsset(page, "text/html; charset=utf-8")
-		sharedAdminAssets = map[string]*adminAsset{"/": html, "/index.html": html, "/enhancements.css": makeAsset(css, "text/css; charset=utf-8"), "/enhancements.js": makeAsset(js, "text/javascript; charset=utf-8")}
+		sharedAdminAssets = map[string]*adminAsset{"/": html, "/index.html": html}
+		for _, name := range cssFiles {
+			sharedAdminAssets["/"+name] = makeAsset(read(name), "text/css; charset=utf-8")
+		}
+		for _, name := range jsFiles {
+			sharedAdminAssets["/"+name] = makeAsset(read(name), "text/javascript; charset=utf-8")
+		}
 	})
 	return sharedAdminAssets
 }

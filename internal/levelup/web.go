@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"mime"
@@ -13,9 +12,6 @@ import (
 	"sync"
 	"time"
 )
-
-//go:embed web.html
-var webPage string
 
 // AdminWeb is mounted behind the farm plugin's authenticated managed proxy.
 type AdminWeb struct {
@@ -82,15 +78,6 @@ func (a *AdminWeb) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'")
 	switch r.URL.Path {
-	case "/", "/index.html":
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			a.fail(w, http.StatusMethodNotAllowed, "不支持此请求")
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if r.Method == http.MethodGet {
-			_, _ = w.Write([]byte(webPage))
-		}
 	case "/api/session":
 		if r.Method != http.MethodGet {
 			a.fail(w, http.StatusMethodNotAllowed, "不支持此请求")

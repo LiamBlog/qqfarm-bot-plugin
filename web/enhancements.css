@@ -236,36 +236,23 @@ input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 
 /* Farm and level management share the same navigation rhythm. */
 .farm-tabs {display:flex;flex:1;gap:4px;min-width:0}
-.module-link {
- display:flex;flex:none;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 12px;
- border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);
- font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;
-}
-.module-link[hidden],.module-label-short {display:none}
-.module-link:hover {background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
-.module-link .tab-ico,.module-arrow {color:var(--accent)}
-.module-arrow {width:14px;height:14px;margin-left:auto}
+.farm-tabs .tab[hidden] {display:none}
 @media(min-width:1024px) {
  body {padding-left:224px}
  .wrap {max-width:1400px;padding:22px clamp(20px,2.6vw,40px) 52px}
  .farm-nav {width:224px;overflow:auto;overscroll-behavior:contain;padding:20px 14px}
  .farm-tabs {flex:none;flex-direction:column}
- .module-link {justify-content:flex-start;margin-top:12px}
  .tab {min-height:44px}
  .greet {padding:12px 2px 6px;margin-top:0}
 }
 @media(min-width:641px) and (max-width:1023px) {
  .farm-nav {border-radius:14px}
  .farm-tabs .tab {min-width:0;min-height:44px;padding-inline:6px}
- .module-link {padding-inline:9px}
 }
 @media(max-width:640px) {
  .farm-nav {gap:4px;margin:0;overflow:visible}
- .farm-tabs .tab,.module-link {min-width:0;min-height:48px;padding:5px 0;font-size:11px}
+ .farm-tabs .tab {min-width:0;min-height:48px;padding:5px 0;font-size:11px}
  .farm-tabs .tab {gap:4px}
  .freshness:not(.stale) .mini-btn {display:none}
- .module-link {flex:0 0 20%;flex-direction:column;gap:4px;border-color:var(--line);background:var(--bg2)}
- .module-label,.module-arrow {display:none}
- .module-label-short {display:inline}
  .farm-tabs .tab .cnt {right:0;top:0;max-width:55%;overflow:hidden;text-overflow:ellipsis}
 }

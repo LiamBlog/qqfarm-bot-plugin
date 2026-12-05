@@ -233,7 +233,7 @@ function installHandlers(){
  filters.addEventListener('keydown',e=>{if(e.key==='Escape'&&matchMedia('(max-width:640px)').matches){openFilters(false);toggle.focus()}});
  filters.addEventListener('change',syncFilterSummary);
  $('panel-accounts').addEventListener('click',e=>{if(!e.target.closest('[data-reset-account-filters]'))return;$('search').value='';$('groupFilter').value='';document.querySelector('.acc-filter [data-filter="all"]').click();$('search').focus()});
- $('freshRetry').onclick=()=>load();$('advancedAccounts').checked=localStorage.getItem('qqfarm-advanced-columns')==='1';document.body.classList.toggle('advanced-accounts',$('advancedAccounts').checked);$('advancedAccounts').onchange=e=>{document.body.classList.toggle('advanced-accounts',e.target.checked);localStorage.setItem('qqfarm-advanced-columns',e.target.checked?'1':'0')};$('groupFilter').onchange=()=>STATE&&render(STATE);
+ $('freshRetry').onclick=()=>refreshView(true);$('advancedAccounts').checked=localStorage.getItem('qqfarm-advanced-columns')==='1';document.body.classList.toggle('advanced-accounts',$('advancedAccounts').checked);$('advancedAccounts').onchange=e=>{document.body.classList.toggle('advanced-accounts',e.target.checked);localStorage.setItem('qqfarm-advanced-columns',e.target.checked?'1':'0')};$('groupFilter').onchange=()=>STATE&&render(STATE);
  $('btnQueueAll').onclick=()=>{const group=$('groupFilter').value;return queuePush((STATE?.accounts||[]).filter(a=>a.online&&(!group||STATE.routing?.accounts?.[keyOf(a)]?.group===group)).map(keyOf))};$('btnPushAll').onclick=$('btnQueueAll').onclick;
  pushOne=b=>queuePush([`${b.dataset.self}:${b.dataset.proto}`]);$('bulkPush').onclick=()=>queuePush([...selected]);$('bulkBroadcast').onclick=()=>queuePush([...selected],'all');
  const previousPanelAction=panelAction;panelAction=async(act,i)=>{if(act==='push')return queuePush((STATE?.accounts||[]).filter(a=>a.online).map(keyOf),STATE.config.panels[i].baseUrl);try{return await previousPanelAction(act,i)}catch(e){toast(e.message,false)}};
@@ -332,5 +332,5 @@ function installHandlers(){
   }catch(err){$('wizardError').textContent=err.message}finally{wizardSaving=false;syncWizardButtons()}
  };
 }
-addUI();installHandlers();document.body.dataset.tab=localStorage.getItem(TAB_KEY)||'accounts';skeleton();load();
+addUI();installHandlers();skeleton();load();
 

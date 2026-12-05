@@ -1,0 +1,132 @@
+.levelup-panel .metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.levelup-panel .metric, .levelup-panel .card {min-width:0;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.levelup-panel .card {margin:0;padding:0;overflow:visible}
+.levelup-panel .metric {padding:14px 16px}
+.levelup-panel .metric-top {justify-content:space-between;color:var(--muted);font-size:12px;font-weight:600}
+.levelup-panel .metric-top svg, .levelup-panel .card-title svg, .levelup-panel .guide-head svg, .levelup-panel .section-title svg {color:var(--accent)}
+.levelup-panel .metric-value {margin:4px 0 2px;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.levelup-panel .metric-value small {margin-left:5px;color:var(--muted);font-size:12px;font-weight:500}
+.levelup-panel .metric-bottom, .levelup-panel .card-sub, .levelup-panel .guide-note, .levelup-panel .field small, .levelup-panel .toggle-note, .levelup-panel .template-note {color:var(--muted);font-size:12px}
+.levelup-panel .content-grid {display:grid;gap:16px;align-items:start}
+.levelup-panel .card-head, .levelup-panel .card-body, .levelup-panel .guide-head, .levelup-panel .guide-body {padding:16px clamp(12px,2vw,22px)}
+.levelup-panel .card-head {display:flex;align-items:flex-start;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.levelup-panel .card-title, .levelup-panel .guide-head {font-size:17px;font-weight:700}
+.levelup-panel .card-sub {margin-top:4px}
+.levelup-panel .unsaved, .levelup-panel .status-pill, .levelup-panel .small-label {font-size:11px;font-weight:650;color:var(--muted)}
+.levelup-panel .unsaved, .levelup-panel .status-pill {padding:4px 8px;border-radius:6px;background:var(--surface)}
+.levelup-panel .unsaved.dirty {color:var(--warn);background:var(--warn-soft)}
+.levelup-panel .form-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.levelup-panel .field {min-width:0;display:grid;gap:6px;align-content:start}
+.levelup-panel .field.full {grid-column:1/-1}
+.levelup-panel .field label, .levelup-panel .template-field-label, .levelup-panel .section-title, .levelup-panel .reply-preview-label {font-size:13px;font-weight:650}
+.levelup-panel .field-line, .levelup-panel .protocol-preview, .levelup-panel .reply-tokens, .levelup-panel .savebar-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.levelup-panel .field-line {justify-content:space-between}
+.levelup-panel .input, .levelup-panel select, .levelup-panel .reply-preview {
+  width:100%;min-width:0;min-height:42px;border:1px solid var(--line2);border-radius:8px;background:var(--card);color:var(--text);padding:9px 11px;
+}
+.levelup-panel .input::placeholder {color:var(--muted)}
+.levelup-panel .input[readonly] {background:var(--surface);color:var(--muted)}
+.levelup-panel .input-note {display:flex;align-items:center;font-size:12px;color:var(--muted)}
+.levelup-panel .separator {height:1px;background:var(--line);margin:18px 0}
+.levelup-panel .section-title {margin-bottom:12px}
+.levelup-panel .notice {display:flex;align-items:flex-start;gap:8px;margin-top:16px;padding:10px 12px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:12px}
+.levelup-panel .toggle-row {display:flex;align-items:center;justify-content:space-between;gap:16px}
+.levelup-panel .toggle-title {font-weight:650}
+.levelup-panel .switch {display:flex;align-items:center;min-height:44px;cursor:pointer}
+.levelup-panel .switch input {appearance:none;position:relative;width:44px;height:26px;margin:0;border:1px solid var(--line2);border-radius:20px;background:var(--surface);cursor:pointer}
+.levelup-panel .switch input::after {content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;background:var(--muted);border-radius:50%}
+.levelup-panel .switch input:checked {background:var(--accent);border-color:var(--accent)}
+.levelup-panel .switch input:checked::after {left:21px;background:var(--on-primary)}
+.levelup-panel .project-sync, .levelup-panel .project-row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.levelup-panel .linked-account {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
+  margin-bottom:16px;padding:8px 10px 8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);
+}
+.levelup-panel .linked-account strong {color:var(--accent);overflow-wrap:anywhere}
+.levelup-panel .project-sync {row-gap:6px}
+.levelup-panel :is(.project-sync-label,#projectAccountHint) {grid-column:1/-1}
+.levelup-panel .project-sync-label {font-size:13px;font-weight:650}
+.levelup-panel #projectAccountHint {margin:0}
+.levelup-panel .project-tools {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:16px}
+.levelup-panel .project-tools > .button {white-space:nowrap}
+.levelup-panel .project-rows {display:grid;gap:10px;margin:12px 0}
+.levelup-panel .project-row {grid-template-columns:repeat(2,minmax(0,1fr)) auto;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.levelup-panel .template-note {margin:8px 0;overflow-wrap:anywhere}
+.levelup-panel .metric-bottom[data-state="online"] {color:var(--ok)}
+.levelup-panel .metric-bottom[data-state="offline"], .levelup-panel .metric-bottom[data-state="missing"] {color:var(--warn)}
+.levelup-panel .reply-workbench {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.levelup-panel .reply-workbench .field-line, .levelup-panel .reply-preview-label {min-height:34px}
+.levelup-panel .reply-source.input, .levelup-panel .reply-preview {min-height:192px;margin:0;line-height:1.6;font-size:13px}
+.levelup-panel .reply-source {resize:vertical}
+.levelup-panel .reply-preview {max-height:400px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);font-family:inherit}
+.levelup-panel .reply-tokens {margin-top:10px}
+.levelup-panel .button, .levelup-panel .copy {
+  display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:6px 11px;border:1px solid var(--line2);border-radius:8px;
+  background:var(--card);color:var(--text);font-size:13px;font-weight:600;
+}
+.levelup-panel .button:enabled:hover, .levelup-panel .copy:enabled:hover {background:var(--hover)}
+.levelup-panel .button.primary {background:var(--accent);border-color:var(--accent);color:var(--on-primary)}
+.levelup-panel .button.primary:enabled:hover {background:var(--primary-hover)}
+.levelup-panel .button.flat {background:transparent;color:var(--muted)}
+.levelup-panel .button.flat:enabled:hover {background:var(--hover);color:var(--text)}
+.levelup-panel .button:disabled {color:var(--faint)}
+.levelup-panel .button.primary:disabled {background:var(--surface);border-color:var(--line);color:var(--muted)}
+.levelup-panel .copy {width:40px;padding:0}
+.levelup-panel .reply-tokens .button, .levelup-panel .template-reset.button {min-height:34px;font-size:12px}
+.levelup-panel .reply-tokens .button[data-fixed='true'] {color:var(--accent);background:var(--accent-soft)}
+.levelup-panel .inline-error {display:none;margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--err-soft);color:var(--err);font-size:13px}
+.levelup-panel .inline-error.show {display:block}
+.levelup-panel .savebar {
+  position:sticky;bottom:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:var(--save-height);
+  padding:10px clamp(12px,2vw,22px) max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line);border-radius:0 0 16px 16px;background:var(--card);
+}
+.levelup-panel .savebar-actions {justify-content:flex-end;margin-left:auto}
+#tab-levelup .level-tab-label {position:relative}
+#tab-levelup.has-draft .level-tab-label::after {content:"";position:absolute;top:1px;right:-7px;width:5px;height:5px;border-radius:50%;background:var(--warn)}
+body[data-tab="levelup"] .freshness:not(.stale) button {display:none}
+body[data-tab="levelup"] #toast {bottom:calc(var(--tabbar, 0px) + 80px);pointer-events:none}
+.levelup-panel .right-rail {display:grid;gap:12px}
+.levelup-panel .guide-head {border-bottom:1px solid var(--line)}
+.levelup-panel .guide-note.guide-tip {margin-top:12px}
+.levelup-panel .command {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px 5px 11px;margin-top:8px;border-radius:8px;background:var(--surface);font-weight:600}
+.levelup-panel {--surface:var(--card2);--save-height:66px;line-height:1.5}
+.levelup-panel :is(input, select, textarea, button) {font-family:inherit}
+.levelup-panel [role="status"]:empty {display:none}
+.levelup-panel .hidden {display:none!important}
+.levelup-panel svg {width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.levelup-panel :focus-visible {outline:2px solid var(--ring);outline-offset:2px}
+.levelup-panel .metric-top,.levelup-panel .card-title,.levelup-panel .section-title,.levelup-panel .guide-head {display:flex;align-items:center;gap:8px}
+.levelup-panel .level-heading {margin:0 0 12px;font-size:20px}
+.levelup-panel .nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:12px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.levelup-panel .nav button {display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;padding:5px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600}
+.levelup-panel .nav button:hover {background:var(--hover);color:var(--text)}
+.levelup-panel .nav button.active {background:var(--accent-soft);color:var(--accent)}
+.levelup-panel .metric h3,.levelup-panel .card-title,.levelup-panel .guide-note {margin:0}
+.levelup-panel .muted {color:var(--muted)}
+@media (min-width:1024px) {
+  .levelup-panel .level-heading {display:none}
+  .levelup-panel .content-grid {grid-template-columns:minmax(0,1fr) minmax(224px,.34fr)}
+}
+@media (min-width:641px) and (max-width:1023px) {
+  .levelup-panel {scroll-margin-block-start:76px}
+}
+@media (max-width:640px) {
+  .levelup-panel .nav button {flex-direction:column;gap:3px;font-size:11px;min-height:48px;padding:4px 1px}
+  .levelup-panel .metric {padding:10px}
+  .levelup-panel .metric-value {font-size:20px}
+  .levelup-panel .metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .levelup-panel .metric-bot {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:8px}
+  .levelup-panel .metric-bot .metric-top {justify-content:flex-start}
+  .levelup-panel .metric-bot .metric-top svg {order:-1}
+  .levelup-panel .metric-bot .metric-bottom {grid-column:1/-1}
+  .levelup-panel .reply-workbench,.levelup-panel .form-grid {grid-template-columns:minmax(0,1fr)}
+  .levelup-panel .reply-preview {min-height:100px}
+  .levelup-panel .project-row {grid-template-columns:minmax(0,1fr) auto}
+  .levelup-panel .project-row .field:first-child {grid-column:1/-1}
+  .levelup-panel .savebar {bottom:var(--tabbar);z-index:2}
+  .levelup-panel :is(.savebar,.project-sync,.project-tools,.linked-account) > :is(.button,.input,select),
+  .levelup-panel .savebar-actions .button {min-height:44px}
+}
+@media (max-width:375px) {
+  .levelup-panel .linked-account {align-items:flex-start;gap:4px}
+}

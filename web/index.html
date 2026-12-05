@@ -744,6 +744,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
 }
 </style>
 <link rel="stylesheet" href="enhancements.css">
+<link rel="stylesheet" href="levelup.css">
 </head>
 <body>
 <div class="wrap">
@@ -792,7 +793,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
         <div class="sb-sub" id="sideVersion"></div>
       </div>
     </div>
-    <div class="farm-tabs" id="tabs" role="tablist" aria-label="农场功能">
+    <div class="farm-tabs" id="tabs" role="tablist" aria-label="插件功能">
     <button class="tab active" id="tab-accounts" role="tab" aria-selected="true" aria-controls="panel-accounts" data-tab="accounts">
       <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>
       <span>账号管理</span> <span class="cnt" id="tabCntAccounts">–</span></button>
@@ -805,12 +806,10 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
     <button class="tab" id="tab-settings" role="tab" aria-selected="false" aria-controls="panel-settings" tabindex="-1" data-tab="settings">
       <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 3.6 15a1.7 1.7 0 0 0-1.55-1H2a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 3.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 8 4.6h.09A1.7 1.7 0 0 0 9 3.05V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
       <span>设置</span></button>
+    <button class="tab" id="tab-levelup" type="button" role="tab" aria-selected="false" aria-controls="panel-levelup" tabindex="-1" data-tab="levelup" hidden>
+      <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8z"/></svg>
+      <span class="level-tab-label">等级加速</span></button>
     </div>
-    <a class="module-link" id="levelupLink" href="./levelup/" aria-label="QQ 等级机器人" hidden>
-      <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4m-2 0h4M8 13h.01M16 13h.01M9 17h6"/></svg>
-      <span class="module-label">QQ 等级机器人</span><span class="module-label-short" aria-hidden="true">等级机器人</span>
-      <svg class="module-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-    </a>
     <div class="side-foot">
       <div class="sf-title">概览</div>
       <div class="sf-row"><span>接入面板</span><b id="sfPanels">–</b></div>
@@ -1021,6 +1020,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
     </div>
   </section>
 
+  <!-- LEVELUP_PANEL -->
   <footer>农场桥接助手 · qqfarm-bot</footer>
 </div>
 <div id="toast" role="status" aria-live="polite"><span id="toastIcon"></span><span id="toastMsg"></span></div>
@@ -1136,14 +1136,18 @@ set('btnTheme', b => b.onclick = () => {
 
 /* ---------- 标签页 ---------- */
 const TAB_KEY = 'mengka-admin-tab'
+const tabURL = new URL(location.href)
+const openLevelup = tabURL.searchParams.get('tab') === 'levelup'
+let restoreLevelupTab = openLevelup || localStorage.getItem(TAB_KEY) === 'levelup'
 function showTab(name) {
-  const TAB_TITLES = { accounts: '账号管理', panels: '面板管理', activity: '推送动态', settings: '设置' }
-  if(!Object.hasOwn(TAB_TITLES,name)) name='accounts'
+  const TAB_TITLES = { accounts: '账号管理', panels: '面板管理', activity: '推送动态', settings: '设置', levelup: '等级加速' }
+  if(!Object.hasOwn(TAB_TITLES,name) || (name==='levelup' && $('tab-levelup').hidden)) name='accounts'
   const TAB_SUBS = {
     accounts: '萌卡账号总览、在线状态与批量推送',
     panels: '多面板接入、账号映射与推送目标',
     activity: '推送记录、上下线事件与失败告警',
     settings: '推送参数、账号来源与实例信息',
+    levelup: '机器人账号、补挂设置、项目和私聊模板',
   }
   set('crumbNow', el => el.textContent = TAB_TITLES[name] || '账号管理')
   set('crumbSub', el => el.textContent = TAB_SUBS[name] || '')
@@ -1157,6 +1161,7 @@ function showTab(name) {
   localStorage.setItem(TAB_KEY, name)
   document.body.dataset.tab=name
   if(typeof onTabChanged==='function') onTabChanged(name)
+  window.levelupUI?.setVisible(name==='levelup')
 }
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => showTab(t.dataset.tab))
 // 横向与纵向导航使用对应的方向键。
@@ -1170,7 +1175,7 @@ $('tabs').addEventListener('keydown', e => {
   const previous = desktopFarmTabs.matches ? 'ArrowUp' : 'ArrowLeft'
   const following = desktopFarmTabs.matches ? 'ArrowDown' : 'ArrowRight'
   if (![previous, following, 'Home', 'End'].includes(e.key)) return
-  const tabs = [...document.querySelectorAll('.tab')]
+  const tabs = [...$('tabs').querySelectorAll('.tab:not([hidden])')]
   const i = tabs.indexOf(document.activeElement)
   if (i < 0) return
   e.preventDefault()
@@ -1178,9 +1183,15 @@ $('tabs').addEventListener('keydown', e => {
     : e.key === 'End' ? tabs.length - 1
     : (i + (e.key === following ? 1 : -1) + tabs.length) % tabs.length
   tabs[next].focus()
+  restoreLevelupTab=false
   showTab(tabs[next].dataset.tab)
 })
-showTab(localStorage.getItem(TAB_KEY) || 'accounts')
+showTab(restoreLevelupTab ? 'accounts' : localStorage.getItem(TAB_KEY) || 'accounts')
+$('tabs').addEventListener('click',event=>{if(event.target.closest('.tab'))restoreLevelupTab=false})
+if(openLevelup){
+  tabURL.searchParams.delete('tab')
+  history.replaceState(history.state,'',tabURL)
+}
 // 空面板引导 + 顶部状态徽章跳转
 set('btnGoPanels', b => b.onclick = () => showTab('panels'))
 set('farmState', el => el.onclick = () => showTab('panels'))
@@ -1352,9 +1363,12 @@ document.addEventListener('keydown', e=>{
   if(tag==='input'||tag==='textarea'||tag==='select') return
   if($('drawer')?.classList.contains('show')) return
   if(e.key==='/'){ e.preventDefault(); showTab('accounts'); const s=$('search'); if(s){ s.focus(); s.select() } }
-  else if(e.key==='r'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){ e.preventDefault(); load() }
-  else if(e.key==='?'){ e.preventDefault(); toast('快捷键：/ 搜索 · r 刷新 · 1-4 切换标签 · ? 帮助') }
-  else if(e.key>='1'&&e.key<='4'){ e.preventDefault(); showTab(['accounts','panels','activity','settings'][Number(e.key)-1]) }
+  else if(e.key==='r'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){ e.preventDefault(); refreshView(true) }
+  else if(e.key==='?'){ e.preventDefault(); toast('快捷键：/ 搜索 · r 刷新 · 1-5 切换标签 · ? 帮助') }
+  else if(e.key>='1'&&e.key<='5'){
+    const tab=$('tabs').querySelectorAll('.tab:not([hidden])')[Number(e.key)-1]
+    if(tab){e.preventDefault();restoreLevelupTab=false;showTab(tab.dataset.tab)}
+  }
 })
 set('dwClose', b => b.onclick = closeDrawer)
 set('drawerMask', m => m.onclick = closeDrawer)
@@ -1530,8 +1544,20 @@ function openAccount(selfId){
     </div>
     <div class="dw-sec"><h3>面板接入</h3>${panelRows}${panels.length?`<button class="mini-btn dw-broadcast" id="dwBroadcast" type="button">${ICONS.upload}一键推送到全部面板</button>`:''}</div>
     <div class="dw-sec"><h3>协议实例</h3>${instRows}</div>
+    ${s.levelup_available ? '<div class="dw-sec"><button class="mini-btn" id="dwLevelupProjects" type="button">查看此账号的等级项目</button></div>' : ''}
     <div class="dw-sec"><h3>相关动态</h3>${actRows}</div>`
 
+  set('dwLevelupProjects', button=>button.onclick=()=>{
+    const scrollTop = window.scrollY
+    closeDrawer()
+    showTab('levelup')
+    window.levelupUI?.selectAccount(g.self_id, () => {
+      showTab('accounts')
+      window.scrollTo(0, scrollTop)
+      $('tab-accounts').focus({ preventScroll: true })
+      openAccount(g.self_id)
+    })
+  })
   // 抽屉内：单面板重推
   $('drawerBody').querySelectorAll('[data-dwpush]').forEach(btn=>btn.onclick=async()=>{
     if(!android) return
@@ -1639,7 +1665,11 @@ function accountViewKey(s){
 function render(s){
   try {
     STATE=s
-    $('levelupLink').hidden=!s.levelup_available
+    $('tab-levelup').hidden=!s.levelup_available
+    if(restoreLevelupTab){
+      restoreLevelupTab=false
+      if(s.levelup_available) showTab('levelup')
+    }else if(!s.levelup_available && document.body.dataset.tab==='levelup') showTab('accounts')
     syncAccountInputs(s)
     set('ver', e => e.textContent='v'+s.version)
     set('sideVersion', e => e.textContent='v'+s.version)
@@ -2236,7 +2266,7 @@ async function load(){
  LOAD_PROMISE=(async()=>{try{
   let j;const initial=window.__adminInitialState;delete window.__adminInitialState
   if(initial){const result=await initial;if(result.error)throw Error(result.error);j=result.data}
-  else{const view=document.body.dataset.tab||'accounts',res=await fetch('api/state?view='+encodeURIComponent(view)+'&h='+historyLimit,{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!res.ok)throw Error('HTTP '+res.status);j=await res.json();if(j.error)throw Error(j.error)}
+  else{const activeTab=document.body.dataset.tab,view=!activeTab||activeTab==='levelup'?'accounts':activeTab,res=await fetch('api/state?view='+encodeURIComponent(view)+'&h='+historyLimit,{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!res.ok)throw Error('HTTP '+res.status);j=await res.json();if(j.error)throw Error(j.error)}
   POLL_FAILURES=0;SECONDS=refreshSeconds(j);set('accErr',e=>e.textContent='');render(j);markFreshness(true,j)
  }catch(e){POLL_FAILURES++;SECONDS=refreshSeconds(null,POLL_FAILURES);markFreshness(false,null,e.message)}finally{LOAD_PROMISE=null}})()
  return LOAD_PROMISE
@@ -2247,9 +2277,13 @@ setInterval(()=>{
  if(!LOAD_PROMISE){SECONDS--;if(SECONDS<=0)load()}
  set('countdown',e=>e.textContent=BUSY?'推送中…':LOAD_PROMISE?'正在刷新…':SECONDS+'s 后刷新')
 },1000)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){SECONDS=0;load()}})
+function refreshView(showLevelupStatus=false){
+  load()
+  if(document.body.dataset.tab==='levelup') window.levelupUI?.reload(showLevelupStatus)
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){SECONDS=0;refreshView()}})
 
-set('btnReload', b => b.onclick=()=>{set('accErr',e=>e.textContent='');load()})
+set('btnReload', b => b.onclick=()=>{set('accErr',e=>e.textContent='');refreshView(true)})
 set('search', b => b.oninput=()=>STATE&&render(STATE))
 set('btnPushAll', b => b.onclick=async ()=>{
   if(BUSY) return toast('有操作进行中，请稍候',false)
@@ -2417,6 +2451,7 @@ set('btnHistClear', b => b.onclick=async ()=>{
 })
 
 </script>
+<script src="levelup.js"></script>
 <script src="enhancements.js"></script>
 </body>
 </html>

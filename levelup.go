@@ -142,9 +142,20 @@ func (a *Admin) serveLevelup(w http.ResponseWriter, r *http.Request, managed boo
 		http.Error(w, "请从萌卡后台打开等级机器人管理页", http.StatusForbidden)
 		return true
 	}
-	if r.URL.Path == levelupPath {
-		// A relative redirect retains the framework's instance proxy prefix.
-		w.Header().Set("Location", "levelup/")
+	switch r.URL.Path {
+	case levelupPath, levelupPath + "/", levelupPath + "/index.html":
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return true
+		}
+		location := "../?tab=levelup"
+		if r.URL.Path == levelupPath {
+			location = "./?tab=levelup"
+		}
+		// Keep bookmarks under the current framework proxy prefix.
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Location", location)
 		w.WriteHeader(http.StatusTemporaryRedirect)
 		return true
 	}

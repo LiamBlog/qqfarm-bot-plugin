@@ -8,7 +8,7 @@
 
 QQ 等级机器人集成到 `qqfarm-bot`，安装包同时包含农场面板和等级机器人。等级机器人默认未配置。
 
-1. 在萌卡 NT 的插件管理中打开「农场桥接助手」，在主导航打开「QQ 等级机器人」。
+1. 在萌卡 NT 的插件管理中打开「农场桥接助手」，在主导航切换到「等级加速」，也可以从农场账号详情打开该账号的等级项目。
 2. 选择已在线的 NT Pad 机器人，以及启用的 Pad 和 Linux 协议，保存设置。
 3. 用好友账号向机器人私聊发送 `等级菜单`。菜单提供本人登录与验证、项目管理和等级任务补挂。管理页可以配置项目别名和回复模板。
 
@@ -21,6 +21,11 @@ QQ 等级机器人集成到 `qqfarm-bot`，安装包同时包含农场面板和�
 等级模块来自 [laoluo21/laoluo-levelup](https://github.com/laoluo21/laoluo-levelup/) `v0.3.6`。许可证见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。
 
 ## 版本记录
+
+### 4.1.0 · 2026-12-05
+
+- 等级区集中展示机器人、框架账号和验证会话状态。项目简称支持按原名或简称搜索，能返回原农场账号详情，刷新时保留手动选定的 Pad 实例。
+- 等级加速成为农场管理页的内置标签。账号详情可以定位到同一 QQ 的等级项目，切换农场和等级标签会保留正在编辑的配置。
 
 ### 4.0.0 · 2026-12-05
 
@@ -191,22 +196,22 @@ QQ 等级机器人集成到 `qqfarm-bot`，安装包同时包含农场面板和�
 ## 构建
 
 ```bash
-bash build.sh                 # 默认版本 4.0.0，一次生成三个平台的 TAR.GZ 插件包
-bash build.sh 4.0.0 all       # Linux amd64 + Linux arm64 + Windows amd64
-bash build.sh 4.0.0 linux     # 仅 Linux 双架构
-bash build.sh 4.0.0 windows   # 仅 Windows amd64（bin/qqfarm-bot.exe）
-# 单平台：bash build.sh 4.0.0 amd64
+bash build.sh                 # 默认版本 4.1.0，一次生成三个平台的 TAR.GZ 插件包
+bash build.sh 4.1.0 all       # Linux amd64 + Linux arm64 + Windows amd64
+bash build.sh 4.1.0 linux     # 仅 Linux 双架构
+bash build.sh 4.1.0 windows   # 仅 Windows amd64（bin/qqfarm-bot.exe）
+# 单平台：bash build.sh 4.1.0 amd64
 ```
 
 构建要求：Go 1.25+、Bash，以及 `tar`、`gzip`、`sha256sum` 等常用命令。`CGO_ENABLED=0`（脚本已设置）；Linux 产物为静态链接 ELF，不依赖容器 glibc；Windows 产物为 PE 可执行文件。
 
 默认在 `dist/` 生成以下三个可导入插件包，每个包另附同名 `.tar.gz.sha256` 校验文件：
 
-| 平台 | 插件包（以 4.0.0 为例） |
+| 平台 | 插件包（以 4.1.0 为例） |
 | --- | --- |
-| Linux amd64 | `qqfarm-bot-ipc-plugin-linux-amd64-4.0.0.tar.gz` |
-| Linux arm64 | `qqfarm-bot-ipc-plugin-linux-arm64-4.0.0.tar.gz` |
-| Windows amd64 | `qqfarm-bot-ipc-plugin-windows-amd64-4.0.0.tar.gz` |
+| Linux amd64 | `qqfarm-bot-ipc-plugin-linux-amd64-4.1.0.tar.gz` |
+| Linux arm64 | `qqfarm-bot-ipc-plugin-linux-arm64-4.1.0.tar.gz` |
+| Windows amd64 | `qqfarm-bot-ipc-plugin-windows-amd64-4.1.0.tar.gz` |
 
 三个包均将 `mengka-plugin.json` 放在压缩包根目录，入口位于 `bin/`；Linux 入口保留执行权限。Windows 包要求萌卡 NT 3.0.7 或更高版本。GitHub Release 同样直接提供这三个 `.tar.gz` 插件包及校验文件。
 
@@ -227,7 +232,7 @@ node test/ipc-host.mjs
 
 ## 安装
 
-框架管理端 → 插件 → 导入 `dist/qqfarm-bot-ipc-plugin-linux-amd64-4.0.0.tar.gz`。插件 ID 未变，导入后会替换原实例，数据目录 `/data` 保留。
+框架管理端 → 插件 → 导入 `dist/qqfarm-bot-ipc-plugin-linux-amd64-4.1.0.tar.gz`。插件 ID 未变，导入后会替换原实例，数据目录 `/data` 保留。
 
 ## 卸载/回滚
 
@@ -251,7 +256,7 @@ node test/ipc-host.mjs
 go vet ./...
 go test ./...
 # 有 C 编译器的环境运行：go test -race ./...
-bash build.sh 4.0.0 amd64
+bash build.sh 4.1.0 amd64
 node test/ipc-host.mjs
 # UI 测试依赖仅用于开发，Linux/CI 使用 Chromium
 npm install --no-save playwright@1.62.1

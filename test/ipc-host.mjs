@@ -143,6 +143,7 @@ readline.createInterface({ input: child.stdout }).on('line', line => {
     if (msg.action === 'get_account_management_context') {
       const pad = { id: 0, platform: 'Android', type: 'Pad', state: true }
       const linux = { id: 2, platform: 'PC', type: 'Linux', state: true }
+      const alternatePad = { ...pad, id: 3 }
       return send({
         type: 'action_result', id: msg.id, ok: true,
         data: {
@@ -150,8 +151,10 @@ readline.createInterface({ input: child.stdout }).on('line', line => {
           accounts: [
             { self_id: LEVELUP_BOT, protocol: pad, device: { id: 1 }, status: 1, nt: 1, level: 42 },
             { self_id: LEVELUP_FRIEND, protocol: pad, device: { id: 2 }, status: 1, nt: 1, level: 42 },
+            { self_id: 10001, protocol: pad, device: { id: 3 }, status: 1, nt: 1, level: 42 },
+            { self_id: 10001, protocol: alternatePad, device: { id: 4 }, status: 1, nt: 1, level: 42 },
           ],
-          protocols: [pad, linux],
+          protocols: [pad, linux, alternatePad],
         },
       })
     }
@@ -202,11 +205,12 @@ summarize('state 仅返回 Android 账号', Array.isArray(state?.accounts) && st
 summarize('旧版单面板配置自动迁移', state?.config?.panels?.length === 1 && state.config.panels[0].baseUrl === farmURL, '')
 
 const levelupBase = BASE + '/levelup/'
-const levelupPage = await managedFetch(levelupBase)
+const levelupPage = await managedFetch(levelupBase, {redirect:'manual'})
+const integratedPage = await managedFetch(BASE + '/').then(r => r.text())
 const deniedLevelup = await fetch(levelupBase + 'api/status')
 const levelupStatus = () => managedFetch(levelupBase + 'api/status').then(r => r.json())
 const defaultLevelup = await levelupStatus()
-summarize('等级机器人入口随托管实例可用', state?.levelup_available === true && levelupPage.ok && (await levelupPage.text()).includes('id="botQQ"'))
+summarize('等级加速在托管主界面内，旧链接保留实例代理前缀', state?.levelup_available === true && levelupPage.status === 307 && levelupPage.headers.get('location') === '../?tab=levelup' && integratedPage.includes('id="tab-levelup"') && integratedPage.includes('id="botQQ"'))
 summarize('等级 API 须经托管鉴权且默认未配置', deniedLevelup.status === 403 && defaultLevelup.bot_state === 'unconfigured')
 
 const { csrf } = await managedFetch(levelupBase + 'api/session').then(r => r.json())

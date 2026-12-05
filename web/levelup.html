@@ -1,0 +1,100 @@
+<section class="tab-panel levelup-panel" id="panel-levelup" role="tabpanel" aria-labelledby="tab-levelup" data-panel="levelup">
+<svg style="display:none" aria-hidden="true"><symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol><symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 3v4M2 12v4m20-4v4M9 16h6"/><circle cx="9" cy="12" r=".5"/><circle cx="15" cy="12" r=".5"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><rect x="8" y="4" width="3" height="4" rx="1" fill="currentColor"/><rect x="15" y="10" width="3" height="4" rx="1" fill="currentColor"/><rect x="6" y="16" width="3" height="4" rx="1" fill="currentColor"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/><path d="m8 12 3 3 5-6"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4zM8 8h8M8 12h5"/></symbol></svg>
+  <h2 class="level-heading">等级加速</h2>
+  <div id="levelLoadStatus" class="inline-error" role="status"></div>
+  <div class="metrics">
+    <section class="metric metric-bot">
+      <h3 class="metric-top">等级机器人<svg aria-hidden="true"><use href="#i-bot"/></svg></h3>
+      <div class="metric-value" id="botValue">—</div>
+      <div class="metric-bottom" id="botState" data-state="unknown">等待同步机器人状态</div>
+    </section>
+    <section class="metric">
+      <h3 class="metric-top">框架账号<svg aria-hidden="true"><use href="#i-grid"/></svg></h3>
+      <div class="metric-value"><span id="levelAccountCount">—</span><small>个实例</small></div>
+      <div class="metric-bottom" id="levelUpdatedAt">等待同步账号</div>
+    </section>
+    <section class="metric">
+      <h3 class="metric-top">验证会话<svg aria-hidden="true"><use href="#i-shield"/></svg></h3>
+      <div class="metric-value" id="flowCount">—</div>
+      <div class="metric-bottom">进行中 · 超时自动清理</div>
+    </section>
+  </div>
+    <div class="nav" id="levelTabs" role="tablist" aria-label="等级加速设置">
+      <button type="button" id="robotTab" role="tab" aria-controls="robotPanel" aria-selected="true" class="active" data-view="robot"><svg aria-hidden="true"><use href="#i-bot"/></svg><span>机器人配置</span></button>
+      <button type="button" id="policyTab" role="tab" aria-controls="policyPanel" aria-selected="false" tabindex="-1" data-view="policy"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span>执行设置</span></button>
+      <button type="button" id="projectsTab" role="tab" aria-controls="projectsPanel" aria-selected="false" tabindex="-1" data-view="projects"><svg aria-hidden="true"><use href="#i-grid"/></svg><span>项目简称</span></button>
+      <button type="button" id="repliesTab" role="tab" aria-controls="repliesPanel" aria-selected="false" tabindex="-1" data-view="replies"><svg aria-hidden="true"><use href="#i-chat"/></svg><span>指令模板</span></button>
+    </div>
+    <div class="content-grid"><section class="card"><div class="card-head"><div><h2 class="card-title"><svg id="panelIcon"><use href="#i-bot"/></svg><span id="panelTitle">机器人配置</span></h2><div class="card-sub" id="panelSub">配置接收等级指令的机器人及账号协议。</div></div></div><form id="configForm" novalidate><div class="card-body" id="configFields"><div id="robotPanel" role="tabpanel" aria-labelledby="robotTab"><div class="form-grid"><div class="field full"><div class="field-line"><label for="botQQ">机器人 QQ</label><span class="small-label">必需 · 已在线 Pad</span></div><input id="botQQ" class="input" list="botOptions" inputmode="numeric" placeholder="选择或输入机器人 QQ 号" autocomplete="off"><datalist id="botOptions"></datalist><small>仅此账号接收等级指令。留空可暂停机器人指令处理。</small><div class="protocol-preview"><span class="status-pill">只处理好友私聊</span><span class="status-pill">用户仅操作自己的 QQ</span></div></div><div class="field full"><label for="botPID">机器人协议</label><select id="botPID"><option value="">自动识别唯一 Pad 实例</option></select><small>选择机器人当前登录的 Pad 协议；不会使用 Phone。</small></div></div><div class="separator"></div><div class="section-title"><svg><use href="#i-sliders"/></svg> 用户账号协议</div><div class="form-grid"><div class="field"><label for="padPID">Pad 协议</label><select id="padPID"><option value="">自动选择已启用协议</option></select></div><div class="field"><label for="linuxPID">Linux 协议</label><select id="linuxPID"><option value="">自动选择已启用协议</option></select></div></div><div class="notice"><svg><use href="#i-info"/></svg><span>Pad 与电脑使用独立设备。切换机器人或协议前，请先完成正在进行的验证会话。</span></div></div><div id="policyPanel" role="tabpanel" aria-labelledby="policyTab" class="hidden"><div class="toggle-row"><div><div class="toggle-title">电脑免扫优先</div><div class="toggle-note">优先由同号在线 Pad 授权电脑登录。<br>未确认成功时，发送当前二维码转扫码。</div></div><label class="switch"><input type="checkbox" id="quickLogin" aria-label="电脑免扫优先"></label></div><div class="separator"></div><div class="form-grid"><div class="field"><label for="sessionMinutes">验证会话时长</label><select id="sessionMinutes"><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="20">20 分钟</option><option value="30">30 分钟</option></select><small>1—30 分钟，仅对新会话生效。</small></div><div class="field"><label>新号默认项目</label><div class="input input-note">开启全部受支持项目</div><small>保留框架的定时开关与执行时间。</small></div><div class="field full"><label for="adminURL">Mengka 后台入口 <span class="muted" style="font-size:10px;font-weight:400">（可选）</span></label><input class="input" id="adminURL" type="url" placeholder="https://your-mengka-domain.com" autocomplete="off"><small>默认使用当前页面的 HTTPS 域名。后台在其他域名时可修改，保存后用于登录验证提示。</small></div></div><div class="notice"><svg><use href="#i-info"/></svg><span>补挂只提交已开启且未完成的项目。提交后立即释放队列，任务完成状态由后续查询确认。</span></div></div><div id="projectsPanel" role="tabpanel" aria-labelledby="projectsTab" class="hidden">
+  <div id="linkedFarmAccount" class="linked-account hidden">
+    <span>农场账号 <strong id="linkedFarmQQ"></strong></span>
+    <button type="button" id="returnFarmAccount" class="button flat">返回账号详情</button>
+  </div>
+  <div class="project-sync">
+    <label for="projectAccount" class="project-sync-label">在线 NT Pad 账号</label>
+    <select id="projectAccount" aria-describedby="projectAccountHint"><option value="">请选择账号</option></select>
+    <button type="button" id="syncProjects" class="button" disabled>同步项目</button>
+    <small id="projectAccountHint" class="template-note" role="status"></small>
+  </div>
+  <p id="catalogNote" class="template-note" role="status"></p>
+  <div class="project-tools">
+    <input id="projectSearch" class="input" type="search" aria-label="搜索项目" aria-controls="projectRows" placeholder="搜索官方原名或简称" autocomplete="off">
+    <button type="button" id="addProject" class="button">添加项目</button>
+  </div>
+  <p id="projectResults" class="template-note" role="status"></p>
+  <div id="projectRows" class="project-rows"></div>
+  <p id="projectEmpty" class="template-note">同步项目，或手动添加官方原名和简称。</p>
+</div>
+<div id="repliesPanel" role="tabpanel" aria-labelledby="repliesTab" class="hidden">
+  <div class="form-grid">
+    <div class="field">
+      <label for="replyGroup">指令或场景</label>
+      <select id="replyGroup"></select>
+    </div>
+    <div class="field">
+      <label for="replyChoice">回复内容</label>
+      <select id="replyChoice"></select>
+    </div>
+  </div>
+  <div class="reply-workbench">
+    <div class="field">
+      <div class="field-line">
+        <label for="replySource">模板文案</label>
+        <button type="button" id="resetReply" class="button flat template-reset" disabled>恢复本条默认</button>
+      </div>
+      <textarea id="replySource" class="input reply-source" rows="9" spellcheck="false" placeholder="正在读取模板…" disabled></textarea>
+    </div>
+    <div class="field">
+      <span id="replyPreviewLabel" class="reply-preview-label">私聊预览 <span class="muted">· 示例数据</span></span>
+      <pre id="replyPreview" class="reply-preview" aria-labelledby="replyPreviewLabel"></pre>
+    </div>
+  </div>
+  <p id="tokenHint" class="template-note" role="status"></p>
+  <div id="replyTokens" class="reply-tokens"></div>
+  <div id="replyValidation" class="inline-error" role="status"></div>
+</div>
+        <div class="inline-error" id="saveError" role="alert"></div>
+      </div>
+      <footer class="savebar" id="savebar">
+        <span id="saveState" class="unsaved" role="status">读取配置中</span>
+        <div class="savebar-actions">
+          <button class="button flat" type="button" id="resetConfig" disabled>恢复已保存</button>
+          <button type="submit" class="button primary" id="saveConfig" disabled>保存并生效 <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </div>
+      </footer>
+    </form>
+  </section>
+  <aside class="right-rail">
+    <section class="card">
+      <h2 class="guide-head"><svg aria-hidden="true"><use href="#i-chat"/></svg>私聊指令</h2>
+      <div class="guide-body">
+        <p class="guide-note">添加机器人为好友后，可发送以下指令。</p>
+        <div class="command"><span>等级菜单</span><button type="button" class="copy" data-copy="等级菜单" aria-label="复制等级菜单"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+        <div class="command"><span>开始登录</span><button type="button" class="copy" data-copy="开始登录" aria-label="复制开始登录"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+        <div class="command"><span>立即补挂</span><button type="button" class="copy" data-copy="立即补挂" aria-label="复制立即补挂"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+        <p class="guide-note guide-tip">遇到滑块时，在萌卡后台完成验证，再发送「继续验证」。</p>
+      </div>
+    </section>
+  </aside>
+</div>
+</section>
