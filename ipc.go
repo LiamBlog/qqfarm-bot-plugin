@@ -25,7 +25,7 @@ const (
 	ipcMaxFrame = 16 << 20
 )
 
-var version = "4.3.1"
+var version = "4.4.0"
 var instanceIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 type ipcActionError struct {

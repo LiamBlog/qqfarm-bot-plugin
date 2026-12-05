@@ -114,7 +114,8 @@ func TestClearTasksWhileWorkersAreWaiting(t *testing.T) {
 		t.Fatalf("removed=%d err=%v", removed, err)
 	}
 	tasks := b.ops.Tasks()
-	if len(tasks) != 1 || tasks[0].ID != id || tasks[0].Status != "queued" {
+	// The worker may already have entered its timed wait when the clear finishes.
+	if len(tasks) != 1 || tasks[0].ID != id || (tasks[0].Status != "queued" && tasks[0].Status != "retry_wait") {
 		t.Fatalf("active worker removed: %+v", tasks)
 	}
 	if err := b.ops.Cancel(id); err != nil {

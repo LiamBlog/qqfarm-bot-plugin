@@ -176,6 +176,13 @@ async function checkLevelupUI({ origin, managedToken, instanceID, output }) {
 
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `level layout at ${width}px`)
         const save = page.locator('#saveConfig')
+        if (width <= 640) {
+          const navigation = await page.locator('#farmNav').boundingBox()
+          const savebar = await page.locator('#savebar').boundingBox()
+          assert(savebar && navigation && savebar.y + savebar.height <= navigation.y,
+            `level save bar above farm navigation at ${width}px`)
+          assert.equal(await page.locator('#savebar').evaluate(el => getComputedStyle(el).position), 'fixed')
+        }
         const saveBox = await save.boundingBox()
         assert(saveBox && saveBox.y >= 0 && saveBox.y + saveBox.height <= 800, `save action reachable at ${width}px`)
         const saveObstruction = await save.evaluate(button => {

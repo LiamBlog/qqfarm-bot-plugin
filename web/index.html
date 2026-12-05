@@ -1161,12 +1161,12 @@ const tabURL = new URL(location.href)
 const openLevelup = tabURL.searchParams.get('tab') === 'levelup'
 let restoreLevelupTab = openLevelup || localStorage.getItem(TAB_KEY) === 'levelup'
 function showTab(name) {
-  const TAB_TITLES = { accounts: '账号管理', panels: '面板管理', activity: '推送动态', settings: '设置', levelup: '等级加速' }
+  const TAB_TITLES = { accounts: '账号管理', panels: '面板管理', activity: '任务动态', settings: '设置', levelup: '等级加速' }
   if(!Object.hasOwn(TAB_TITLES,name) || (name==='levelup' && $('tab-levelup').hidden)) name='accounts'
   const TAB_SUBS = {
     accounts: '萌卡账号总览、在线状态与批量推送',
     panels: '多面板接入、账号映射与推送目标',
-    activity: '推送记录、上下线事件与重试任务',
+    activity: '农场推送、等级补挂与历史记录',
     settings: '推送参数、账号来源与实例信息',
     levelup: '机器人账号、补挂设置、项目和私聊模板',
   }
