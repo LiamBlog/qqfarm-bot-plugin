@@ -74,7 +74,7 @@
 .levelup-panel .button.flat:enabled:hover {background:var(--hover);color:var(--text)}
 .levelup-panel .button:disabled {color:var(--faint)}
 .levelup-panel .button.primary:disabled {background:var(--surface);border-color:var(--line);color:var(--muted)}
-.levelup-panel .copy {width:40px;padding:0}
+.levelup-panel .copy {width:44px;min-height:44px;padding:0}
 .levelup-panel .reply-tokens .button, .levelup-panel .template-reset.button {min-height:34px;font-size:12px}
 .levelup-panel .reply-tokens .button[data-fixed='true'] {color:var(--accent);background:var(--accent-soft)}
 .levelup-panel .inline-error {display:none;margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--err-soft);color:var(--err);font-size:13px}
@@ -89,7 +89,6 @@
 .levelup-panel .guide-note.guide-tip {padding-top:12px;border-top:1px solid var(--line)}
 #tab-levelup .level-tab-label {position:relative}
 #tab-levelup.has-draft .level-tab-label::after {content:"";position:absolute;top:1px;right:-7px;width:5px;height:5px;border-radius:50%;background:var(--warn)}
-body[data-tab="levelup"] .freshness:not(.stale) button {display:none}
 body[data-tab="levelup"] #toast {bottom:calc(var(--tabbar, 0px) + 80px);pointer-events:none}
 .levelup-panel .right-rail {display:grid;gap:12px}
 .levelup-panel .guide-head {border-bottom:1px solid var(--line)}

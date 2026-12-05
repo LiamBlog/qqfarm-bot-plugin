@@ -952,7 +952,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
   </section>
 
   <section class="tab-panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" data-panel="settings">
-    <div class="card">
+    <div class="card settings-card">
       <div class="card-head">
         <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>推送设置
         </h2>
@@ -968,8 +968,10 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
           <label for="f_refreshMinutes">定时刷新（分钟）</label>
           <div class="field"><input type="number" id="f_refreshMinutes" min="0" step="1"><small>每 N 分钟重推一次；会重启运行中的会话，建议保持 0（低于 5 分钟按 5 分钟计）</small></div>
         </fieldset>
+        <details class="settings-section" id="maintenanceSettings" open>
+          <summary>巡检与保鲜 <span class="faint">高级设置</span></summary>
         <fieldset class="settings-group">
-          <legend>高级设置 · 巡检与保鲜</legend>
+          <legend class="sr-only">巡检与保鲜</legend>
           <label for="f_autoRepair">自动巡检</label>
           <span class="switch"><input type="checkbox" id="f_autoRepair"><i></i></span>
           <label for="f_repairMinutes">巡检间隔（分钟）</label>
@@ -977,8 +979,11 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
           <label for="f_staleHours">Code 保鲜（小时）</label>
           <div class="field"><input type="number" id="f_staleHours" min="0" max="168"><small>在线账号 Code 超过 N 小时自动重推一次（0 关闭）；仅重推已推送过的账号，不会新增</small></div>
         </fieldset>
+        </details>
+        <details class="settings-section" id="advancedSettings" open>
+          <summary>多面板与熔断 <span class="faint">高级设置</span></summary>
         <fieldset class="settings-group">
-          <legend>运维设置 · 多面板与熔断</legend>
+          <legend class="sr-only">多面板与熔断</legend>
           <label for="f_panelStrategy">自动面板策略</label>
           <div class="field"><select id="f_panelStrategy"><option value="broadcast">广播：推送全部目标面板</option><option value="primary_backup">主备：优先级最高的可用面板</option><option value="first_available">首个可用：只推送一个面板</option></select><small>主备按面板优先级选择，首个可用按路由顺序选择；手动推送仍可指定目标。</small></div>
           <label for="f_maxConcurrent">最大并发</label>
@@ -988,17 +993,18 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
           <label for="f_circuitCooldownMinutes">熔断恢复（分钟）</label>
           <div class="field"><input type="number" id="f_circuitCooldownMinutes" min="1" max="1440"><small>熔断后等待指定时间，再允许自动任务探测该面板。</small></div>
         </fieldset>
-        <div class="save-row" id="saveRow"><span class="dirty">● 有未保存的更改</span><button class="btn primary" id="btnSave">
+        </details>
+        <div class="save-row" id="saveRow"><span id="settingsSaveStatus" class="save-status" role="status">已同步配置</span><button class="btn primary" id="btnSave" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>保存设置</button></div>
       </form>
       <div class="faint hint" id="nextRun"></div>
       <section class="settings-tools" aria-labelledby="settingsToolsTitle">
-      <h3 id="settingsToolsTitle">配置与诊断</h3>
+      <h3 id="settingsToolsTitle">诊断与日志</h3>
       <div class="faint settings-instance">实例 <code id="fInstanceId">–</code> · 数据目录 <code id="fDataPath">–</code></div>
       <div class="hint-row">
         <button class="mini-btn" id="btnExport" type="button" title="导出状态快照（不含面板凭据与账号 Code），便于反馈问题">导出诊断包</button>
-        <button class="mini-btn" id="btnCfgExport" type="button" title="导出已保存的推送配置（不含访问 Code、管理员密码和 Token）">导出配置</button>
-        <button class="mini-btn" id="btnCfgImport" type="button" title="从 JSON 导入推送配置">导入配置</button>
+        <button class="mini-btn" id="btnCfgExport" type="button" title="导出已保存的农场配置（不含访问 Code、管理员密码和 Token）">导出农场配置</button>
+        <button class="mini-btn" id="btnCfgImport" type="button" title="从 JSON 导入农场配置">导入农场配置</button>
         <select class="mini-btn" id="cfgBackupSelect" aria-label="选择配置备份"><option value="">选择配置备份</option></select>
         <button class="mini-btn danger" id="btnCfgRollback" type="button" title="恢复选中的配置备份">回滚配置</button>
         <button class="mini-btn" id="btnLogs" type="button" title="导出最近 300 行运行日志，便于排查">导出日志</button>
@@ -1021,7 +1027,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
   <div class="pf-head"><h3 id="pfTitle">面板配置</h3><button class="drawer-close" id="pfClose" type="button" title="关闭">✕</button></div>
   <div class="row"><label for="pf_label">名称</label><input type="text" id="pf_label" placeholder="FARM2"></div>
   <div class="row"><label for="pf_baseUrl">地址</label><input type="text" id="pf_baseUrl" placeholder="http://host:3007"></div>
-  <div class="row"><label for="pf_priority">优先级</label><input type="number" id="pf_priority" min="1" max="99" placeholder="1"><span class="pf-hint">数字越小越优先，用于主备策略；首个可用按路由顺序。</span></div>
+  <div class="row"><label for="pf_priority">优先级</label><input type="number" id="pf_priority" min="1" max="99" placeholder="1" aria-describedby="pf_priorityHint"><span class="pf-hint" id="pf_priorityHint">主备策略下数字越小越优先；首个可用策略按路由顺序。</span></div>
   <div class="row"><label for="pf_authMode">认证方式</label>
     <select id="pf_authMode">
       <option value="auto">自动识别</option>
@@ -1034,7 +1040,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
   <div class="row" id="row_username"><label for="pf_username">用户名</label><input type="text" id="pf_username" autocomplete="username" spellcheck="false" placeholder="面板管理员用户名；旧版面板留空"></div>
   <div class="row" id="row_password"><label for="pf_password">密码</label><input type="password" id="pf_password" autocomplete="new-password" placeholder="密码登录时填写；编辑可留空保持不变"></div>
   <div class="row" id="row_token"><label for="pf_token">我的 Token</label><input type="password" id="pf_token" autocomplete="off" spellcheck="false" placeholder="粘贴面板左下角「我的 Token」；免密码直连"></div>
-  <div class="pf-hint">旧版 qq-farm-bot 填访问 Code；qq-farm-bot-404 填用户名密码，或粘贴面板左下角「我的 Token」。Token 随面板重启/退出登录失效，失效后重新粘贴即可。</div>
+  <div class="pf-hint" id="panelAuthHint">按面板支持的认证方式填写凭据；编辑时留空可保留原凭据。</div>
   <div class="btns">
     <button class="mini-btn" id="pfCancel" type="button">取消</button>
     <button class="btn primary btn-compact" id="pfSave" type="button">保存</button>
@@ -2029,7 +2035,7 @@ function renderPanels(s){
       `<span class="pill ${a.running===false?'y':(a.hasCode?'g':'n')}" title="${esc(a.name||a.uin)}${a.running===false?'（已停止）':(a.running?'（运行中）':'')}">${esc(a.uin)} · ${esc(codeText(a))}</span>`).join('')
     return `<div class="panel-card ${isActive?'active':''} ${isPaused?'paused':''}" data-panel-url="${esc(p.baseUrl)}" tabindex="-1">
       <div class="panel-top">
-        <button class="star ${isActive?'on':''}" data-act="active" data-i="${i}" title="${isActive?'当前推送目标':'设为推送目标'}">${ICONS.star}</button>
+        <button type="button" class="star ${isActive?'on':''}" data-act="active" data-i="${i}" aria-label="${isActive?'当前推送目标':'设为推送目标'}" aria-pressed="${isActive}" title="${isActive?'当前推送目标':'设为推送目标'}">${ICONS.star}</button>
         <div class="panel-heading">
           <div class="panel-name"><span class="panel-title">${esc(p.label||('FARM'+(i+1)))}</span>${modeChip}${authWarn}</div>
           <div class="panel-url" data-url="${esc(p.baseUrl||'')}" title="点击复制面板地址">${esc(p.baseUrl||'')}</div>
@@ -2052,15 +2058,19 @@ function renderPanels(s){
       <div class="panel-actions">
         <button class="mini-btn" data-act="test" data-i="${i}" title="测试面板连通性（登录 + 拉取账号）">${ICONS.link}重新检测</button>
         <button class="mini-btn" data-act="push" data-i="${i}" title="手动推送全部在线安卓账号到此面板">${ICONS.upload}推送到此</button>
-        <button class="mini-btn" data-act="pause" data-i="${i}" title="${isPaused?'恢复此面板的自动推送':'暂停此面板的自动推送；手动推送仍可用'}">${isPaused?'恢复自动推送':'暂停自动推送'}</button>
-        <a class="mini-btn" href="${esc(p.baseUrl)}" target="_blank" rel="noopener" title="打开面板">${ICONS.link}打开</a>
-        <span class="panel-actions-gap"></span>
         <button class="mini-btn" data-act="edit" data-i="${i}" title="编辑面板">${ICONS.edit}${p.failureKind==='auth'||p.authBlocked||p.hasAuth===false?'更新凭据':'编辑'}</button>
-        <button class="mini-btn danger" data-act="del" data-i="${i}" title="删除面板">${ICONS.trash}删除</button>
+        <details class="panel-more" data-panel-more="${esc(p.baseUrl)}"><summary>更多<span aria-hidden="true">⌄</span></summary><div class="panel-more-actions">
+          <a class="mini-btn" href="${esc(p.baseUrl)}" target="_blank" rel="noopener" title="打开面板">${ICONS.link}打开面板</a>
+          <button class="mini-btn" data-act="pause" data-i="${i}" title="${isPaused?'恢复此面板的自动推送':'暂停此面板的自动推送；手动推送仍可用'}">${isPaused?'恢复自动推送':'暂停自动推送'}</button>
+          <button class="mini-btn danger" data-act="del" data-i="${i}" title="删除面板">${ICONS.trash}删除面板</button>
+        </div></details>
       </div>
     </div>`
   }).join('')
+  const openMore=new Set([...el.querySelectorAll('.panel-more[open]')].map(d=>d.dataset.panelMore))
+  const focusedMore=document.activeElement?.closest('.panel-more'),focusedURL=focusedMore?.dataset.panelMore,focusedAction=document.activeElement?.dataset.act
   if(!setHTML('panelList', html)) return
+  el.querySelectorAll('.panel-more').forEach(d=>{d.open=openMore.has(d.dataset.panelMore);if(d.dataset.panelMore===focusedURL){const target=focusedAction?d.querySelector(`[data-act="${focusedAction}"]`):d.querySelector('summary');target?.focus({preventScroll:true})}})
   el.querySelectorAll('button[data-act]').forEach(b=>b.onclick=()=>panelAction(b.dataset.act,Number(b.dataset.i)))
   el.querySelectorAll('.panel-url').forEach(u=>u.onclick=async()=>{
     try{ await navigator.clipboard.writeText(u.dataset.url||''); toast('面板地址已复制') }
@@ -2154,6 +2164,8 @@ function syncPanelAuth(){
   show('row_username', mode==='auto'||mode==='admin')
   show('row_password', mode==='auto'||mode==='admin')
   show('row_token', mode==='auto'||mode==='token')
+  $('panelAuthHint').textContent={admin:'使用面板管理员用户名和密码；编辑时密码留空可保留原密码。',token:'粘贴面板左下角的「我的 Token」。重启面板或退出登录后若失效，请重新粘贴。',code:'填写旧版面板的访问 Code；编辑时留空可保留原访问码。',auto:'根据填写的凭据识别认证方式：Token、用户名密码或旧版访问 Code。'}[mode]
+  for(const id of ['pf_authMode','pf_accessCode','pf_username','pf_password','pf_token'])$(id).setAttribute('aria-describedby','panelAuthHint')
 }
 set('pf_authMode', el=>el.onchange=syncPanelAuth)
 
@@ -2173,9 +2185,11 @@ set('pfSave', b => b.onclick=async ()=>{
   const label=($('pf_label')?.value||'').trim(), baseUrl=($('pf_baseUrl')?.value||'').trim()
   const accessCode=($('pf_accessCode')?.value||'').trim(), username=($('pf_username')?.value||'').trim()
   const password=($('pf_password')?.value||'').trim(), token=($('pf_token')?.value||'').trim()
-  const priority=Math.max(1,Math.min(99,Number($('pf_priority')?.value)||meta.length+1))
+
   if(!/^https?:\/\//.test(baseUrl)) return toast('地址需以 http:// 或 https:// 开头',false)
   const meta=(STATE?.config?.panels||[]).map(p=>({...p}))
+  const priorityInput=$('pf_priority');if(!priorityInput.reportValidity())return
+  const priority=Number(priorityInput.value)||meta.length+1
   const old=editingPanel>=0?meta[editingPanel]:null
   const picked=$('pf_authMode')?.value||'auto'
   const auth=picked==='auto'?(token?'token':(username?'admin':(accessCode?'code':''))):picked
@@ -2369,11 +2383,11 @@ set('cfgFile', input=>input.onchange=async ()=>{
   if(!file||configRestoring||settingsSaving)return
   const b=$('btnCfgImport'),finish=beginConfigRestore(b,'读取文件…')
   try{
-    if(file.size>255*1024)throw Error('配置文件不能超过 255 KB，请选择通过“导出配置”生成的 JSON 文件')
+    if(file.size>255*1024)throw Error('配置文件不能超过 255 KB，请选择通过“导出农场配置”生成的 JSON 文件')
     const text=(await file.text()).replace(/^\uFEFF/,'');let data
     try{data=JSON.parse(text)}catch{throw Error('文件不是有效的 JSON，请检查文件内容或重新导出配置')}
     const panels=data?.farm?.panels
-    if(!Array.isArray(panels))throw Error('文件缺少 farm.panels 配置，请使用“导出配置”生成的文件，诊断包不能作为配置导入')
+    if(!Array.isArray(panels))throw Error('文件缺少 farm.panels 配置，请使用“导出农场配置”生成的文件，诊断包不能作为配置导入')
     if(!panels.length||panels.length>8)throw Error('配置中的面板数量需在 1–8 个之间')
     if(panels.some(p=>!p||typeof p!=='object'||typeof p.baseUrl!=='string'||!p.baseUrl.trim()))throw Error('配置中的面板地址缺失，请检查后重新导入')
     b.textContent='等待确认…'

@@ -344,3 +344,114 @@ header {background:transparent;border:0;border-radius:0;box-shadow:none;padding:
 }
 
 .bundle-actions {display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.bundle-actions .btn {min-height:44px}
+
+/* 4.3: compact summaries, accessible actions and consistent settings. */
+.freshness {gap:12px;align-items:center;margin-bottom:16px;min-height:44px}
+.freshness-actions {display:flex;align-items:center;gap:12px;flex-shrink:0}
+.freshness-actions .countdown {display:inline;font-size:11px}
+.freshness #btnReload {min-height:44px;background:var(--card);border-color:var(--line)}
+#freshnessText {min-width:0;overflow-wrap:anywhere}
+.account-heading .updated,body[data-tab='accounts'] .side-foot {display:none}
+.panel-form .row {min-width:0;align-items:start}
+#panelFormLayer:not(.show) .panel-form {visibility:hidden}
+.panel-form .row>label {padding-top:12px}
+.panel-form .row>.pf-hint {grid-column:2;margin-top:-4px}
+.panel-form :is(input,select) {min-width:0;min-height:44px}
+.panel-form .btns {position:sticky;bottom:-18px;background:var(--card);padding:12px 0 2px;border-top:1px solid var(--line);z-index:1}
+.panel-form .btns button {min-height:44px;justify-content:center;text-align:center}
+.drawer-close,.panel-card .star {min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.panel-card .star svg {width:18px;height:18px}
+.panel-top {align-items:center}
+.panel-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:start}
+body .panel-grid {align-items:start}
+.panel-actions>.mini-btn,.panel-more>summary {min-height:44px;justify-content:center;padding:8px}
+.panel-more {display:contents}
+.panel-more::details-content {display:contents}
+.panel-more>summary {display:flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:var(--control-radius);cursor:pointer;font-size:12px;list-style:none}
+.panel-more>summary::-webkit-details-marker {display:none}
+.panel-more[open]>summary {color:var(--accent);background:var(--accent-soft)}
+.panel-more[open]>summary span {transform:rotate(180deg)}
+.panel-more-actions {grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;padding:10px;border-radius:10px;background:var(--bg2)}
+.panel-more:not([open])>.panel-more-actions {display:none}
+.panel-more-actions .mini-btn {min-height:44px;flex:1 1 auto}
+.panel-more-actions .danger {color:var(--err);margin-left:auto}
+.task-guide {margin:0 18px 12px;font-size:12px;color:var(--muted)}
+.task-guide summary,.backup-notes summary {cursor:pointer;min-height:44px;align-content:center}
+.task-guide p,.backup-notes p {margin:0 0 10px;line-height:1.7;overflow-wrap:anywhere}
+.task-list>.task-empty {padding:14px 12px 20px;min-height:0}
+.task-empty strong {font-size:14px;color:var(--text)}
+.task-empty .empty-help {margin:6px 0 12px}
+#taskSummary {font-size:12px}
+#cfg {align-items:start}
+#cfg>.settings-group {grid-column:auto;margin:0;height:100%}
+.settings-section {min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--bg2);overflow:clip}
+.settings-section>summary {display:flex;align-items:center;gap:8px;min-height:48px;padding:12px 18px;font-weight:650;font-size:14px;cursor:pointer}
+.settings-section>summary::before {content:'›';font-size:20px;line-height:1;transition:transform .15s}
+.settings-section[open]>summary::before {transform:rotate(90deg)}
+.settings-section>summary::-webkit-details-marker {display:none}
+.settings-section>summary .faint {font-size:11px;font-weight:400;margin-left:auto;white-space:nowrap}
+#cfg .settings-section>.settings-group {margin:0;padding-top:4px;border:0;border-radius:0;grid-column:auto}
+#advancedSettings {grid-column:1/-1}
+.settings-card {overflow:visible}
+#saveRow {align-items:center;gap:10px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;bottom:12px;box-shadow:0 4px 18px #00000008;z-index:12}
+#saveRow button {min-height:44px;flex-shrink:0}
+.save-status {font-size:12px;color:var(--muted);margin-right:auto;overflow-wrap:anywhere}
+#saveRow.dirty-on .save-status {color:var(--warn);font-weight:600}
+#cfg :is(input,select) {scroll-margin-block:80px calc(var(--settings-save-height,80px) + var(--farm-nav-height,0px) + 24px)}
+.backup-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.backup-option {min-width:0;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--bg2)}
+.backup-option h3 {font-size:14px;margin:0 0 8px}
+.backup-option p {font-size:12px;line-height:1.7;color:var(--muted);margin:0}
+.backup-option .bundle-actions {margin:14px 0;gap:8px}
+.backup-option .bundle-actions button {min-height:44px;flex:1 1 auto}
+.backup-option .hint:empty {display:none}
+.backup-rollback {border-top:1px solid var(--line);padding-top:12px}
+.backup-rollback label {display:block;font-size:12px;color:var(--muted);margin-bottom:8px}
+#farmBackupSnapshots {display:flex;gap:8px;flex-wrap:wrap}
+#farmBackupSnapshots select {flex:1;min-width:0;max-width:100%;min-height:44px}
+#farmBackupSnapshots button {min-height:44px}
+.backup-notes {margin-top:12px;color:var(--muted);font-size:12px}
+.settings-tools .settings-instance {overflow-wrap:anywhere}
+.settings-tools .hint-row>.faint {flex-basis:100%;font-size:12px}
+.head-controls #btnTheme,.levelup-panel .copy {min-width:44px;min-height:44px}
+@media(max-width:760px) {
+ .backup-options {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px) {
+ .freshness {min-height:24px;margin:0 0 10px}
+ .freshness-actions {gap:0}.freshness-actions .countdown {display:none}
+ .freshness #btnReload {min-width:44px;font-size:12px;padding:8px 10px}
+ #cfg {grid-template-columns:minmax(0,1fr);gap:12px}
+ #cfg>.settings-group {grid-column:1/-1}
+ .settings-section>summary {padding:12px 14px;min-height:48px}
+ #saveRow {position:fixed;left:12px;right:12px;bottom:calc(var(--farm-nav-height,66px) + 8px);margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;padding:10px 12px;box-shadow:0 -3px 18px #0000000c}
+ .save-status {grid-column:1/-1;font-size:12px;line-height:1.5}
+ #saveRow #reloadSettings {min-width:0;font-size:12px;white-space:nowrap}
+ #saveRow #btnSave {min-width:0;font-size:13px}
+ #panel-settings {padding-bottom:calc(var(--settings-save-height,96px) + 24px);animation:none}
+ body[data-tab='settings'] #toast {bottom:calc(var(--farm-nav-height,66px) + var(--settings-save-height,96px) + 24px)}
+ .panel-form {gap:14px;padding:18px;scroll-padding-block:16px 80px}
+ .panel-form .row {grid-template-columns:minmax(0,1fr);gap:7px}
+ .panel-form .row>label {padding:0;font-size:13px}
+ .panel-form .row>.pf-hint {grid-column:1;margin:0;font-size:12px}
+ .panel-form :is(input,select) {font-size:16px}
+ .panel-form .pf-hint {font-size:12px;line-height:1.6}
+ .panel-form .btns {padding-top:12px}
+ .panel-form .btns button {flex:1}
+ .panel-card {padding:14px}
+ .panel-actions {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .panel-actions>.mini-btn,.panel-more>summary {min-width:0;font-size:13px}
+ .panel-more-actions {padding:8px}
+ .task-guide {margin:0 0 8px}
+ .task-toolbar {padding:10px 0;gap:8px}
+ .task-toolbar select {min-height:44px;flex:1;min-width:0}
+ #taskSummary {flex-basis:100%;line-height:1.6}
+ .backup-option {padding:14px}
+ :is(.head-controls,.account-controls,.acc-filter,.account-cards,.task-actions,.card-head,.history-pager,.routing-inner,.settings-tools,.setup-wizard,.empty) :is(button,.mini-btn),.filter-toggle {min-width:44px;min-height:44px}
+ .acc-filter .chip {padding:8px 10px}
+ .target-toolbar .btn {min-height:44px}
+ .head-controls .btn {min-width:44px;min-height:44px}
+ .levelup-panel .copy {min-width:44px;min-height:44px}
+ .rowCheck,.checkall input {width:20px;height:20px}
+ .checkall {min-height:44px;display:inline-flex;align-items:center;gap:6px}
+}

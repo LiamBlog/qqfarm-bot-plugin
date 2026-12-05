@@ -26,6 +26,7 @@ const history=[{time:now,type:'attempt',message:'10001 → 主面板：推送成
  await page.locator('#routingDetails summary').click();await page.locator('[data-policy-key="10001:0"] [data-policy-paused]').check();await page.evaluate(()=>load());assert(await page.locator('[data-policy-key="10001:0"] [data-policy-paused]').isChecked());await page.locator('#saveRouting').click();await page.waitForFunction(()=>!routingDirty);assert.equal(state.routing.accounts['10001:0'].paused,true);await page.locator('#groupFilter').selectOption('日常');assert.equal(await page.locator('#accounts .btnPush').count(),1);await page.locator('#groupFilter').selectOption('');
  await page.locator('#tab-panels').click();
  state.panels[0].circuitRecovering=true;await page.evaluate(()=>load());assert(await page.getByText('恢复探测中',{exact:true}).isVisible());await page.screenshot({path:path.join(out,'recovery-panel.png'),fullPage:true});delete state.panels[0].circuitRecovering;await page.evaluate(()=>load());
+ await page.locator('[data-panel-more="http://primary.example.test"] summary').click();
  const pauseButton=page.locator('#panelList button[data-act="pause"][data-i="0"]');
  assert.equal(await pauseButton.count(),1,'each panel exposes an automatic-push pause control');
  let pauseRequest=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/config'&&r.method()==='POST');

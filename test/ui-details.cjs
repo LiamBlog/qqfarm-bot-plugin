@@ -290,6 +290,31 @@ async function settleFrames(p) { await p.evaluate(() => new Promise(resolve => r
   assert.equal(await page.locator('#stTodaySuccess').textContent(), '222');assert.equal(state.tasks.length, 2);
   checks.push('history export and clear resist duplicate submissions and retain other data');
 
+  await page.locator('#tab-panels').click();
+  const more=page.locator('[data-panel-more="http://primary.example.test"]');
+  await more.locator('summary').click();
+  const moreLayout=await more.locator('.panel-more-actions').evaluate(el=>({width:el.getBoundingClientRect().width,available:el.closest('.panel-actions').getBoundingClientRect().width}));
+  assert(moreLayout.width>=moreLayout.available-2,'expanded panel actions should use the full card width');
+  await more.locator('[data-act="pause"]').focus();
+  await page.evaluate(()=>load());
+  assert(await more.locator('[data-act="del"]').isVisible());
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.act),'pause');
+  await page.keyboard.press('Escape');
+  assert.equal(await more.locator('[data-act="del"]').isVisible(),false);
+  assert(await more.locator('summary').evaluate(el=>el===document.activeElement));
+  checks.push('panel disclosure preserves focus across refresh and closes with Escape');
+  await page.locator('#tab-activity').click();
+  await page.evaluate(()=>{window.auditTasks=STATE.tasks;STATE.tasks=STATE.tasks.map(t=>({...t,status:'succeeded'}));renderTasks(STATE)});
+  assert(await page.locator('[data-task-show-all]').isVisible());
+  await page.locator('[data-task-show-all]').click();
+  assert.equal(await page.locator('#taskFilter').inputValue(),'all');
+  assert.equal(await page.locator('#taskList .task-item').count(),state.tasks.length);
+  await page.evaluate(()=>{STATE.tasks=[];renderTasks(STATE)});
+  assert.equal(await page.locator('[data-task-show-all]').count(),0);
+  assert((await page.locator('#taskList').textContent()).includes('暂无任务记录'));
+  await page.evaluate(()=>{STATE.tasks=window.auditTasks;renderTasks(STATE)});
+  checks.push('empty task filters offer a working view-all action without false empty actions');
+
   for (const width of [320, 390, 768]) {
     const ctx = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce'}), mobile = await ctx.newPage();
     mobile.on('pageerror', error => errors.push(error.message));
@@ -299,6 +324,24 @@ async function settleFrames(p) { await p.evaluate(() => new Promise(resolve => r
       if (tab === 'activity') {historyFails = true;await mobile.evaluate(() => refreshHistory());await mobile.waitForFunction(() => !historyLoading);}
       assert(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px ${tab} horizontal overflow`);
       if(tab === 'settings' && width <= 640) {
+        assert.equal(await mobile.locator('#maintenanceSettings').getAttribute('open'), null);
+        assert.equal(await mobile.locator('#advancedSettings').getAttribute('open'), null);
+        const save = await mobile.locator('#saveRow').boundingBox(), nav = await mobile.locator('#farmNav').boundingBox();
+        assert(save.y >= 0 && save.y + save.height <= nav.y, 'save bar must sit above mobile navigation');
+        await mobile.screenshot({path:path.join(out,width+'-settings-collapsed.png'),fullPage:false});
+        assert(await mobile.locator('#settingsBackup #btnCfgExport').count());
+        assert(await mobile.locator('#settingsBackup #exportBundle').count());
+        await mobile.evaluate(()=>{const input=document.querySelector('#f_maxConcurrent');input.value='0';input.dispatchEvent(new Event('input',{bubbles:true}))});
+        const beforeSave=count('/api/config');
+        await mobile.locator('#btnSave').click();
+        assert.equal(count('/api/config'),beforeSave,'invalid hidden settings must not be submitted');
+        assert.equal(await mobile.locator('#advancedSettings').getAttribute('open'),'');
+        assert.equal(await mobile.evaluate(()=>document.activeElement.id),'f_maxConcurrent');
+        assert((await mobile.locator('#settingsSaveStatus').textContent()).includes('未保存'));
+        await mobile.locator('#f_maxConcurrent').fill('3');
+        await mobile.locator('#advancedSettings > summary').click();
+        await mobile.locator('#maintenanceSettings > summary').click();
+        await mobile.locator('#advancedSettings > summary').click();
         const fields = await mobile.locator('#cfg .settings-group>.field').evaluateAll(elements => elements.map(field => {
           const label = field.previousElementSibling.getBoundingClientRect(), box = field.getBoundingClientRect(), group = field.parentElement.getBoundingClientRect();
           const input = field.querySelector('input,select').getBoundingClientRect();
@@ -307,6 +350,24 @@ async function settleFrames(p) { await p.evaluate(() => new Promise(resolve => r
         assert(fields.every(f => f.top >= f.labelBottom && f.width > f.groupWidth * .8 && f.inputHeight >= 44), `${width}px settings must stack fields with readable full-width help: ${JSON.stringify(fields)}`);
       }
       await mobile.screenshot({path: path.join(out, `${width}-${tab}.png`), fullPage: true});
+      if(tab==='settings'&&width<=640){
+        await mobile.locator('#settingsBackup').scrollIntoViewIfNeeded();
+        const bar=await mobile.locator('#saveRow').boundingBox(),nav=await mobile.locator('#farmNav').boundingBox();
+        assert(bar.y>=0&&bar.y+bar.height<=nav.y,'scrolling to backups must keep save controls above navigation');
+        await mobile.locator('#tab-accounts').click();assert.equal(await mobile.locator('#saveRow').isVisible(),false);
+      }
+      if(tab==='panels'){
+        await mobile.locator('[data-act="edit"]').first().click();
+        await mobile.locator('#pf_authMode').selectOption('admin');
+        const layout=await mobile.locator('#pf_priorityHint').evaluate(el=>({hint:el.getBoundingClientRect().toJSON(),input:document.querySelector('#pf_priority').getBoundingClientRect().toJSON()}));
+        assert(layout.hint.top>=layout.input.bottom&&Math.abs(layout.hint.width-layout.input.width)<2,'priority help must align below the input');
+        const beforeInvalid=count('/api/config');await mobile.locator('#pf_priority').fill('0');await mobile.locator('#pfSave').click();
+        assert.equal(count('/api/config'),beforeInvalid,'invalid priority must not save or throw');
+        await mobile.locator('#pf_priority').fill('1');
+        await mobile.locator('#panelForm').screenshot({path:path.join(out,width+'-panel-edit.png')});
+        await mobile.locator('#pfCancel').click();
+        assert.equal(await mobile.locator('#panelForm').isVisible(),false);
+      }
       historyFails = false;
     }
     await ctx.close();

@@ -134,7 +134,7 @@ const clearCalls = () => calls.filter(c => c.path === '/api/tasks/clear');
   await page.evaluate(() => load());
   await page.waitForFunction(() => !taskFetch && taskDetails.length === 0);
   assert.equal(await page.locator('#clearTasks').isDisabled(), true);
-  assert((await page.locator('#taskList').textContent()).includes('当前筛选没有任务'));
+  assert((await page.locator('#taskList').textContent()).includes('暂无任务记录'));
 
   tasks = structuredClone(originalTasks); revision++;
   await page.evaluate(() => load());
