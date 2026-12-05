@@ -373,6 +373,8 @@ func TestUncertainWriteStopsWithoutAutomaticReplay(t *testing.T) {
 	_ = b.cfg.Set(f)
 	id, _ := b.ops.Enqueue(Bot{SelfID: 10001}, s.URL, "manual", 0)
 	v := awaitTask(t, b.ops, id, "interrupted")
+	// Wait for the terminal state to finish persisting before TempDir cleanup.
+	b.ops.workers.Wait()
 	if posts.Load() != 1 || v.NextAt != 0 {
 		t.Fatalf("uncertain operation replayed: %d %+v", posts.Load(), v)
 	}
