@@ -911,8 +911,17 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
       </div>
       <div class="faint retry-hint" id="retryHint"></div>
       <div class="panel-grid" id="panelList"></div>
-      <div class="faint hint">★ 为当前推送目标（未设置账号或分组路由时使用此面板）<br>
-        旧版 qq-farm-bot：填写访问 Code；qq-farm-bot-404：填管理员用户名密码，或直接粘贴面板左下角「我的 Token」。Token 随面板重启/退出登录失效，失效后重新粘贴即可。</div>
+      <details class="panel-help" id="panelHelp">
+        <summary><span>接入帮助</span><span class="panel-help-caption">认证方式与默认推送目标</span></summary>
+        <div class="panel-help-body">
+          <p>星标表示默认推送目标；未设置账号或分组路由时使用此面板。</p>
+          <dl>
+            <div><dt>密码登录</dt><dd>填写农场面板的管理员用户名和密码。</dd></div>
+            <div><dt>我的 Token</dt><dd>复制农场面板左下角「我的 Token」。面板重启或退出登录后 Token 可能失效，需要重新粘贴。</dd></div>
+            <div><dt>访问 Code</dt><dd>适用于旧版 qq-farm-bot，填写该面板的访问 Code。</dd></div>
+          </dl>
+        </div>
+      </details>
     </div>
 
     <div class="card">
@@ -959,40 +968,56 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
         <span class="faint" id="cfgSummary"></span>
       </div>
       <form class="form" id="cfg" onsubmit="return false">
-        <fieldset class="settings-group">
+        <fieldset class="settings-group settings-basic" id="basicSettings">
           <legend>基础设置 · 自动推送</legend>
-          <label for="f_enabled">启用推送</label>
-          <span class="switch"><input type="checkbox" id="f_enabled"><i></i></span>
-          <label for="f_pushOnLogin">上线自动推送</label>
-          <span class="switch"><input type="checkbox" id="f_pushOnLogin"><i></i></span>
-          <label for="f_refreshMinutes">定时刷新（分钟）</label>
-          <div class="field"><input type="number" id="f_refreshMinutes" min="0" step="1"><small>每 N 分钟重推一次；会重启运行中的会话，建议保持 0（低于 5 分钟按 5 分钟计）</small></div>
+          <div class="settings-switches">
+            <div class="setting-toggle"><label for="f_enabled">启用推送</label><span class="switch"><input type="checkbox" id="f_enabled"><i></i></span></div>
+            <div class="setting-toggle"><label for="f_pushOnLogin">上线自动推送</label><span class="switch"><input type="checkbox" id="f_pushOnLogin"><i></i></span></div>
+          </div>
+          <div class="setting-item">
+            <label for="f_refreshMinutes">定时刷新（分钟）</label>
+            <div class="field"><input type="number" id="f_refreshMinutes" min="0" step="1" aria-describedby="refreshHelp"><small id="refreshHelp">每 N 分钟重推一次；会重启运行中的会话，建议保持 0（低于 5 分钟按 5 分钟计）</small></div>
+          </div>
         </fieldset>
         <details class="settings-section" id="maintenanceSettings" open>
           <summary>巡检与保鲜 <span class="faint">高级设置</span></summary>
-        <fieldset class="settings-group">
-          <legend class="sr-only">巡检与保鲜</legend>
-          <label for="f_autoRepair">自动巡检</label>
-          <span class="switch"><input type="checkbox" id="f_autoRepair"><i></i></span>
-          <label for="f_repairMinutes">巡检间隔（分钟）</label>
-          <div class="field"><input type="number" id="f_repairMinutes" min="5" max="1440"><small>每 N 分钟检查一次：面板里已停止的账号自动补推；已推送过但被删除的账号补回路由目标面板</small></div>
-          <label for="f_staleHours">Code 保鲜（小时）</label>
-          <div class="field"><input type="number" id="f_staleHours" min="0" max="168"><small>在线账号 Code 超过 N 小时自动重推一次（0 关闭）；仅重推已推送过的账号，不会新增</small></div>
-        </fieldset>
+          <fieldset class="settings-group settings-fields">
+            <legend class="sr-only">巡检与保鲜</legend>
+            <div class="setting-item setting-repair">
+              <div class="setting-toggle"><label for="f_autoRepair">自动巡检</label><span class="switch"><input type="checkbox" id="f_autoRepair" aria-describedby="repairHelp"><i></i></span></div>
+              <small id="repairHelp">检查已推送账号，自动补推已停止或已从面板删除的账号。</small>
+            </div>
+            <div class="setting-item">
+              <label for="f_repairMinutes">巡检间隔（分钟）</label>
+              <div class="field"><input type="number" id="f_repairMinutes" min="5" max="1440" aria-describedby="intervalHelp"><small id="intervalHelp">每 N 分钟巡检一次，异常账号补回原路由目标面板。</small></div>
+            </div>
+            <div class="setting-item">
+              <label for="f_staleHours">Code 保鲜（小时）</label>
+              <div class="field"><input type="number" id="f_staleHours" min="0" max="168" aria-describedby="staleHelp"><small id="staleHelp">在线账号 Code 超过 N 小时自动重推一次（0 关闭）；仅重推已推送过的账号，不会新增。</small></div>
+            </div>
+          </fieldset>
         </details>
         <details class="settings-section" id="advancedSettings" open>
           <summary>多面板与熔断 <span class="faint">高级设置</span></summary>
-        <fieldset class="settings-group">
-          <legend class="sr-only">多面板与熔断</legend>
-          <label for="f_panelStrategy">自动面板策略</label>
-          <div class="field"><select id="f_panelStrategy"><option value="broadcast">广播：推送全部目标面板</option><option value="primary_backup">主备：优先级最高的可用面板</option><option value="first_available">首个可用：只推送一个面板</option></select><small>主备按面板优先级选择，首个可用按路由顺序选择；手动推送仍可指定目标。</small></div>
-          <label for="f_maxConcurrent">最大并发</label>
-          <div class="field"><input type="number" id="f_maxConcurrent" min="1" max="8"><small>全局同时执行的推送任务数，范围 1–8；单个面板最多 2 个任务，避免慢面板占满队列。</small></div>
-          <label for="f_circuitFails">熔断阈值</label>
-          <div class="field"><input type="number" id="f_circuitFails" min="1" max="20"><small>面板连续失败达到 N 次后暂停自动推送，手动测试和手动推送不受影响。</small></div>
-          <label for="f_circuitCooldownMinutes">熔断恢复（分钟）</label>
-          <div class="field"><input type="number" id="f_circuitCooldownMinutes" min="1" max="1440"><small>熔断后等待指定时间，再允许自动任务探测该面板。</small></div>
-        </fieldset>
+          <fieldset class="settings-group settings-fields">
+            <legend class="sr-only">多面板与熔断</legend>
+            <div class="setting-item">
+              <label for="f_panelStrategy">自动面板策略</label>
+              <div class="field"><select id="f_panelStrategy" aria-describedby="strategyHelp"><option value="broadcast">广播：推送全部目标面板</option><option value="primary_backup">主备：优先级最高的可用面板</option><option value="first_available">首个可用：只推送一个面板</option></select><small id="strategyHelp">主备按面板优先级选择，首个可用按路由顺序选择；手动推送仍可指定目标。</small></div>
+            </div>
+            <div class="setting-item">
+              <label for="f_maxConcurrent">最大并发</label>
+              <div class="field"><input type="number" id="f_maxConcurrent" min="1" max="8" aria-describedby="concurrentHelp"><small id="concurrentHelp">全局同时执行的推送任务数，范围 1–8；单个面板最多 2 个任务，避免慢面板占满队列。</small></div>
+            </div>
+            <div class="setting-item">
+              <label for="f_circuitFails">熔断阈值</label>
+              <div class="field"><input type="number" id="f_circuitFails" min="1" max="20" aria-describedby="circuitHelp"><small id="circuitHelp">面板连续失败达到 N 次后暂停自动推送，手动测试和手动推送不受影响。</small></div>
+            </div>
+            <div class="setting-item">
+              <label for="f_circuitCooldownMinutes">熔断恢复（分钟）</label>
+              <div class="field"><input type="number" id="f_circuitCooldownMinutes" min="1" max="1440" aria-describedby="cooldownHelp"><small id="cooldownHelp">熔断后等待指定时间，再允许自动任务探测该面板。</small></div>
+            </div>
+          </fieldset>
         </details>
         <div class="save-row" id="saveRow"><span id="settingsSaveStatus" class="save-status" role="status">已同步配置</span><button class="btn primary" id="btnSave" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>保存设置</button></div>

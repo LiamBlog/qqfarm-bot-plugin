@@ -342,11 +342,12 @@ async function settleFrames(p) { await p.evaluate(() => new Promise(resolve => r
         await mobile.locator('#advancedSettings > summary').click();
         await mobile.locator('#maintenanceSettings > summary').click();
         await mobile.locator('#advancedSettings > summary').click();
-        const fields = await mobile.locator('#cfg .settings-group>.field').evaluateAll(elements => elements.map(field => {
+        const fields = await mobile.locator('#cfg .setting-item>.field').evaluateAll(elements => elements.map(field => {
           const label = field.previousElementSibling.getBoundingClientRect(), box = field.getBoundingClientRect(), group = field.parentElement.getBoundingClientRect();
           const input = field.querySelector('input,select').getBoundingClientRect();
           return {labelBottom: label.bottom, top: box.top, width: box.width, groupWidth: group.width, inputHeight: input.height};
         }));
+        assert.equal(fields.length, 7, 'all numeric and strategy fields must be measured');
         assert(fields.every(f => f.top >= f.labelBottom && f.width > f.groupWidth * .8 && f.inputHeight >= 44), `${width}px settings must stack fields with readable full-width help: ${JSON.stringify(fields)}`);
       }
       await mobile.screenshot({path: path.join(out, `${width}-${tab}.png`), fullPage: true});

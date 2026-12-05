@@ -163,3 +163,36 @@ body[data-tab="levelup"] #toast {bottom:calc(var(--tabbar, 0px) + 80px);pointer-
 .levelup-panel .plan-tasks {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
 .levelup-panel .plan-tasks label {display:flex;align-items:center;gap:8px;min-height:40px;overflow-wrap:anywhere}
 .levelup-panel .account-plan input[type=checkbox] {width:18px;height:18px;flex:none;accent-color:var(--accent)}
+
+/* Match farm typography and make robot status the visual anchor. */
+.levelup-panel .metric-top {font-size:13px}
+.levelup-panel .metric-bottom,.levelup-panel .card-sub,.levelup-panel .guide-note,.levelup-panel .field small,.levelup-panel .toggle-note,.levelup-panel .template-note {font-size:13px;line-height:1.65}
+.levelup-panel .field label,.levelup-panel .section-title,.levelup-panel .reply-preview-label {font-size:14px}
+.levelup-panel .small-label,.levelup-panel .status-pill,.levelup-panel .unsaved {font-size:12px}
+.levelup-panel .metric-bot {display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.levelup-panel .metric-bot .metric-top {justify-content:flex-start;font-size:16px;color:var(--text);font-weight:650}
+.levelup-panel .metric-bot .metric-top svg {order:-1}
+.levelup-panel .bot-identity {display:flex;gap:8px;align-items:baseline;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.levelup-panel .bot-id-label {font-size:12px}
+.levelup-panel #botValue {min-width:0}
+.levelup-panel #botState {font-size:13px;font-weight:550;line-height:1.6}
+.levelup-panel #botState[data-state='online']::before,.levelup-panel #botState[data-state='offline']::before,.levelup-panel #botState[data-state='missing']::before {content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin:0 7px 2px 0}
+.levelup-panel .nav {gap:6px;padding:4px;border:0;border-radius:12px;background:var(--card2)}
+.levelup-panel .nav button {min-height:44px;padding:8px 12px;font-size:13px;line-height:1.5;border:1px solid transparent;border-radius:9px}
+.levelup-panel .nav button.active {background:var(--card);border-color:var(--line);box-shadow:var(--shadow)}
+.levelup-panel .account-plan,.levelup-panel .linked-account {border:0;background:var(--bg2)}
+@media(max-width:640px) {
+ .levelup-panel .metric-bot {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:16px 14px}
+ .levelup-panel .metric-bot .metric-top {font-size:15px}
+ .levelup-panel .metric-bot .metric-bottom {grid-column:1/-1}
+ .levelup-panel .metric:not(.metric-bot) .metric-bottom {font-size:12px;line-height:1.65}
+ .levelup-panel .nav {gap:2px;padding:3px}
+ .levelup-panel .nav button {flex-direction:column;gap:5px;font-size:12px;min-height:60px;padding:7px 1px}
+ .levelup-panel .nav button svg {width:18px;height:18px}
+ .levelup-panel .card-title,.levelup-panel .guide-head {font-size:16px}
+ .levelup-panel .input,.levelup-panel select {font-size:16px}
+}
+@media(max-width:359px) {
+ .levelup-panel .metric-bot {grid-template-columns:minmax(0,1fr)}
+ .levelup-panel .nav button {font-size:11px}
+}

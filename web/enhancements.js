@@ -49,7 +49,10 @@ function addUI(){
  const filters=document.createElement('div');filters.id='accountFilters';filters.className='account-filters';filters.setAttribute('role','group');filters.setAttribute('aria-label','更多账号筛选');filters.dataset.open='false';
  const sortLabel=controls.querySelector('label[for="accSort"]');sortLabel.className='filter-label';sortLabel.textContent='排序';
  const groupLabel=controls.querySelector('label[for="groupFilter"]');groupLabel.className='filter-label';groupLabel.textContent='分组';
- filters.append(sortLabel,$('accSort'),groupLabel,$('groupFilter'),controls.querySelector('.details-switch'));
+ for(const [label,input] of [[sortLabel,$('accSort')],[groupLabel,$('groupFilter')]]){
+   const field=document.createElement('div');field.className='account-filter-field';field.append(label,input);filters.append(field);
+  }
+  filters.append(controls.querySelector('.details-switch'));
  controls.insertAdjacentHTML('beforeend','<button type="button" class="mini-btn filter-toggle" id="accountFilterToggle" aria-expanded="false" aria-controls="accountFilters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span id="accountFilterLabel">筛选</span></button>');
  controls.append(filters);
  document.querySelector('.account-toolbar').insertAdjacentHTML('afterend','<div class="target-toolbar"><label for="pushTarget">推送目标</label><select id="pushTarget"><option value="route">按账号 / 分组路由</option></select><span id="targetHint" class="faint"></span><button id="btnQueueAll" class="btn primary" type="button">推送在线账号</button></div>');
