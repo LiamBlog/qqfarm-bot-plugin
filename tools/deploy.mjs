@@ -45,7 +45,9 @@ export async function readPackage(filename, checksum = filename + '.sha256') {
   }
   const manifest = JSON.parse(files.get('mengka-plugin.json')?.data?.toString('utf8') || 'null');
   const entry = manifest?.runtime?.entry, binary = files.get(entry);
-  if (manifest?.schema !== 3 || manifest.plugin_id !== 'qqfarm-bot' || !/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(manifest.version || '') || manifest.runtime?.transport !== 'native-ipc-v1' || files.get('mengka-plugin.json')?.directory || !binary || binary.directory || !(binary.mode & 0o111) || files.size !== 3 || !files.get('bin')?.directory) throw Error('Invalid plugin manifest or executable entry');
+  const notices = files.get('THIRD-PARTY-NOTICES.txt');
+  const allowedFileCount = notices && !notices.directory ? 4 : 3;
+  if (manifest?.schema !== 3 || manifest.plugin_id !== 'qqfarm-bot' || !/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(manifest.version || '') || manifest.runtime?.transport !== 'native-ipc-v1' || files.get('mengka-plugin.json')?.directory || !binary || binary.directory || !(binary.mode & 0o111) || files.size !== allowedFileCount || !files.get('bin')?.directory) throw Error('Invalid plugin manifest or executable entry');
   let platform;
   const data = binary.data;
   if (entry === 'bin/qqfarm-bot' && data.length >= 64 && data.subarray(0, 6).equals(Buffer.from([127, 69, 76, 70, 2, 1]))) {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"os/signal"
 	"strings"
@@ -77,6 +78,12 @@ func main() {
 
 	cfg := LoadConfig(dataDir)
 	bridge := newBridge(cfg, ipc, dataDir)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	levelup, err := startLevelup(ctx, dataDir, ipc)
+	if err != nil {
+		logf("等级机器人未启用：%v", err)
+	}
 
 	handleEvent.Store(func(event map[string]any) {
 		switch event["post_type"] {
@@ -84,10 +91,13 @@ func main() {
 			bridge.OnBotOnline(event)
 		case "bot_offline":
 			bridge.OnBotOffline(event)
+		case "friend_message":
+			levelup.enqueue(event)
 		}
 	})
 
 	admin := newAdmin(cfg, bridge, dataDir)
+	admin.levelup = levelup
 	admin.start()
 
 	bridge.StartTimers()

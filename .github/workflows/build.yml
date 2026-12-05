@@ -31,14 +31,16 @@ jobs:
           node-version: "20"
       - name: 部署状态机与安装包校验回归
         run: node --test test/deploy.test.mjs
-      - name: 联调（模拟框架宿主 + 面板）
-        env:
-          QQFARM_UI_NATIVE_HTML: test-results/ui/native-admin.html
-        run: node test/ipc-host.mjs
       - name: 安装浏览器回归测试依赖
         run: |
           npm install --no-save playwright@1.62.1
           npx playwright install --with-deps chromium
+      - name: 联调（模拟框架宿主 + 面板）
+        env:
+          QQFARM_BROWSER_CHANNEL: chromium
+          QQFARM_UI_NATIVE_HTML: test-results/ui/native-admin.html
+          QQFARM_UI_LEVELUP_OUTPUT: test-results/ui-levelup
+        run: node test/ipc-host.mjs
       - name: UI 行为与响应式布局回归
         env:
           QQFARM_BROWSER_CHANNEL: chromium
@@ -73,6 +75,7 @@ jobs:
             test-results/ui-release
             test-results/ui-task-clear
             test-results/ui-details
+            test-results/ui-levelup
           if-no-files-found: ignore
 
   package:

@@ -31,7 +31,7 @@ function confirmAction(message,options={}){
 }
 const download=(data,name)=>{const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),3000)};
 function addUI(){
- $('tabs').insertAdjacentHTML('afterend','<div id="freshness" class="freshness" role="status" aria-live="polite"><span id="freshnessText">正在读取数据…</span><button class="mini-btn" id="freshRetry" type="button">立即刷新</button></div>');
+ $('farmNav').insertAdjacentHTML('afterend','<div id="freshness" class="freshness" role="status" aria-live="polite"><span id="freshnessText">正在读取数据…</span><button class="mini-btn" id="freshRetry" type="button">立即刷新</button></div>');
  const controls=document.querySelector('.account-controls');controls.insertAdjacentHTML('beforeend','<label class="details-switch"><input id="advancedAccounts" type="checkbox">高级列</label><label class="sr-only" for="groupFilter">筛选分组</label><select id="groupFilter" class="sort-select"><option value="">全部分组</option></select>');
  // Move existing controls so IDs, saved preferences and handlers stay intact.
  const filters=document.createElement('div');filters.id='accountFilters';filters.className='account-filters';filters.setAttribute('role','group');filters.setAttribute('aria-label','更多账号筛选');filters.dataset.open='false';

@@ -17,6 +17,7 @@ import (
 var webFS embed.FS
 
 type Admin struct {
+	levelup *levelupService
 	cfg     *Config
 	bridge  *Bridge
 	dataDir string
@@ -131,12 +132,13 @@ func (a *Admin) stateView(historyLimit int, view string) map[string]any {
 	nextRefresh, nextStale, nextRepair := a.bridge.Schedule()
 
 	result := map[string]any{
-		"version":     version,
-		"plugin_id":   pluginID,
-		"instance_id": instanceID,
-		"ipc_ready":   true,
-		"data_path":   a.dataDir,
-		"schedule":    map[string]any{"nextRefreshAt": nextRefresh, "nextStaleAt": nextStale, "nextRepairAt": nextRepair},
+		"version":           version,
+		"plugin_id":         pluginID,
+		"instance_id":       instanceID,
+		"ipc_ready":         true,
+		"levelup_available": a.levelupAvailable(),
+		"data_path":         a.dataDir,
+		"schedule":          map[string]any{"nextRefreshAt": nextRefresh, "nextStaleAt": nextStale, "nextRepairAt": nextRepair},
 		"config": map[string]any{
 			"enabled":                farm.Enabled,
 			"pushOnLogin":            farm.PushOnLogin,
@@ -207,6 +209,10 @@ func (a *Admin) serve(w http.ResponseWriter, r *http.Request, allowCORS bool) {
 			body = map[string]any{}
 		}
 		return body
+	}
+
+	if a.serveLevelup(w, r, allowCORS) {
+		return
 	}
 
 	if r.Method == http.MethodOptions {

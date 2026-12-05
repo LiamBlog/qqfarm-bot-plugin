@@ -89,7 +89,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
   .donut .ring {stroke:var(--line)}
   .donut .val {stroke:var(--ok); stroke-linecap:round; transition:stroke-dashoffset .6s ease}
   .donut .pct {position:absolute; inset:0; display:grid; place-items:center; font-size:10.5px; font-weight:700}
-  .tabs {display:flex; gap:6px; margin:20px 0 18px; background:var(--card2); padding:5px; border-radius:13px; border:1px solid var(--line); overflow-x:auto; position:sticky; top:0; z-index:15; box-shadow:0 8px 20px color-mix(in srgb,var(--bg) 72%,transparent)}
+  .farm-nav {display:flex; gap:6px; margin:20px 0 18px; background:var(--card2); padding:5px; border-radius:13px; border:1px solid var(--line); overflow-x:auto; position:sticky; top:0; z-index:15; box-shadow:0 8px 20px color-mix(in srgb,var(--bg) 72%,transparent)}
   .tab {flex:1; min-width:112px; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:9px 14px; border-radius:10px; cursor:pointer; color:var(--muted); font-size:13.5px; font-weight:500; border:none; background:transparent; white-space:nowrap; transition:.15s}
   .tab:hover {color:var(--text); background:color-mix(in srgb, var(--card) 58%, transparent)}
   .tab.active {background:var(--card); color:var(--accent); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.06), 0 10px 20px -12px var(--accent-glow)}
@@ -413,7 +413,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
 
 @media (max-width:960px) {
   header {position:relative}
-  .tabs {top:0}
+  .farm-nav {top:0}
 }
 
 @media (max-width:640px) {
@@ -421,7 +421,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
   .head-actions {width:100%; margin-left:0; display:flex; flex-direction:column; align-items:stretch; gap:10px}
   .head-actions .badge {flex:1; justify-content:center}
   .head-actions .btn {flex:0 0 auto}
-  .tabs {position:fixed; margin-top:12px; box-shadow:0 -8px 24px rgba(0,0,0,.16); left:0; right:0; bottom:0; top:auto; margin:0; border-radius:0; border-width:1px 0 0; padding:6px 6px calc(6px + env(safe-area-inset-bottom)); z-index:45; background:color-mix(in srgb,var(--card) 96%,transparent); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px)}
+  .farm-nav {position:fixed; margin-top:12px; box-shadow:0 -8px 24px rgba(0,0,0,.16); left:0; right:0; bottom:0; top:auto; margin:0; border-radius:0; border-width:1px 0 0; padding:6px 6px calc(6px + env(safe-area-inset-bottom)); z-index:45; background:color-mix(in srgb,var(--card) 96%,transparent); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px)}
   .card-head {align-items:flex-start}
   .card-head h2 {width:100%}
   .acc-filter {order:3; margin-left:0}
@@ -435,7 +435,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
   .title-block {min-width:0}
   .title-block h1 {font-size:15px}
   .head-actions .badge {font-size:11px; padding-left:7px; padding-right:7px}
-  .tabs {margin-left:-2px; margin-right:-2px}
+  .farm-nav {margin-left:-2px; margin-right:-2px}
   .tab {min-width:76px}
 }
 
@@ -494,7 +494,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
   .btn.primary:hover {filter:brightness(1.05); box-shadow:inset 0 1px 0 rgba(255,255,255,.24), 0 8px 22px var(--accent-glow-strong)}
   .panel-card, .acc-card {border-color:color-mix(in srgb, var(--line) 92%, var(--accent) 8%); box-shadow:0 2px 12px color-mix(in srgb, var(--line) 22%, transparent), inset 0 1px 0 var(--card-highlight)}
   .panel-card:hover, .acc-card:hover {border-color:color-mix(in srgb, var(--accent) 50%, var(--line)); box-shadow:var(--shadow), inset 0 1px 0 var(--card-highlight); transform:translateY(-2px)}
-  .badge, .hist-filters, .acc-filter, .tabs {border-color:color-mix(in srgb, var(--line) 95%, var(--accent) 5%)}
+  .badge, .hist-filters, .acc-filter, .farm-nav {border-color:color-mix(in srgb, var(--line) 95%, var(--accent) 5%)}
   .stat + .stat {border-left-color:color-mix(in srgb, var(--line) 95%, var(--accent) 5%)}
   .card-head {border-bottom-color:color-mix(in srgb, var(--line) 94%, var(--accent) 6%); margin-bottom:15px; padding-bottom:13px}
   .card-head h2 svg {background:linear-gradient(135deg, var(--accent-soft), var(--violet-soft)); color:var(--accent)}
@@ -548,7 +548,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
   header {position:relative; top:auto; margin:12px 0 0; padding:13px 16px; border:1px solid color-mix(in srgb, var(--line) 84%, transparent); border-radius:18px; background:color-mix(in srgb, var(--card) 74%, transparent); -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3); box-shadow:var(--shadow)}
   .title-block h1 {font-size:18px; font-weight:700; letter-spacing:-.2px}
   .head-actions .btn {border-radius:11px}
-  .tabs {position:sticky; top:10px; z-index:25; margin:18px 0 20px; padding:4px; gap:4px; border:1px solid var(--line); border-radius:999px; background:color-mix(in srgb, var(--card2) 78%, transparent); -webkit-backdrop-filter:blur(14px) saturate(1.2); backdrop-filter:blur(14px) saturate(1.2); box-shadow:inset 0 1px 2px color-mix(in srgb, var(--line) 36%, transparent), var(--shadow)}
+  .farm-nav {position:sticky; top:10px; z-index:25; margin:18px 0 20px; padding:4px; gap:4px; border:1px solid var(--line); border-radius:999px; background:color-mix(in srgb, var(--card2) 78%, transparent); -webkit-backdrop-filter:blur(14px) saturate(1.2); backdrop-filter:blur(14px) saturate(1.2); box-shadow:inset 0 1px 2px color-mix(in srgb, var(--line) 36%, transparent), var(--shadow)}
   .tab {border-radius:999px; padding:8px 16px; font-size:13px; font-weight:500}
   .tab .cnt {padding:1px 8px; font-size:10.5px; border-radius:999px}
   .stat {padding:16px 18px; border:1px solid color-mix(in srgb, var(--line) 90%, var(--accent) 10%); border-radius:16px; background:var(--card-grad); box-shadow:var(--shadow); transition:transform .2s ease, border-color .2s ease, box-shadow .2s ease}
@@ -574,7 +574,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
   .stats {grid-template-columns:1fr 1fr; gap:10px}
   .stat {padding:13px 14px; border-radius:15px; box-shadow:none}
   .stat .num {font-size:19px}
-  .tabs {position:fixed; left:0; right:0; top:auto; bottom:0; z-index:45; margin:0; padding:6px 6px calc(6px + env(safe-area-inset-bottom)); border-width:1px 0 0; border-radius:0; box-shadow:0 -10px 30px rgba(0,0,0,.18)}
+  .farm-nav {position:fixed; left:0; right:0; top:auto; bottom:0; z-index:45; margin:0; padding:6px 6px calc(6px + env(safe-area-inset-bottom)); border-width:1px 0 0; border-radius:0; box-shadow:0 -10px 30px rgba(0,0,0,.18)}
   .tab {border-radius:10px; padding:7px 4px; font-size:11.5px}
   .tab.active {background:var(--accent-soft); box-shadow:none}
   body {padding-bottom:var(--tabbar)}
@@ -593,8 +593,8 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
 @media (min-width: 1024px) {
   body {padding-left:248px}
   .wrap {max-width:1240px; padding:0 30px 56px}
-  .tabs {position:fixed; inset:0 auto 0 0; top:0; left:0; right:auto; bottom:0; width:248px; height:100vh; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:4px; margin:0; padding:18px 14px; border:none; border-right:1px solid var(--line); border-radius:0; overflow:visible; box-shadow:none; background:var(--card); -webkit-backdrop-filter:none; backdrop-filter:none}
-  .tabs::before {content:"WORKSPACE"; display:none; padding:2px 12px 14px; color:var(--faint); font-size:10px; font-weight:700; letter-spacing:.18em}
+  .farm-nav {position:fixed; inset:0 auto 0 0; top:0; left:0; right:auto; bottom:0; width:248px; height:100vh; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:4px; margin:0; padding:18px 14px; border:none; border-right:1px solid var(--line); border-radius:0; overflow:visible; box-shadow:none; background:var(--card); -webkit-backdrop-filter:none; backdrop-filter:none}
+  .farm-nav::before {content:"WORKSPACE"; display:none; padding:2px 12px 14px; color:var(--faint); font-size:10px; font-weight:700; letter-spacing:.18em}
   .tab {position:relative; flex:none; width:100%; justify-content:flex-start; gap:10px; padding:10px 12px; border-radius:11px; font-size:13.5px; font-weight:500; text-align:left; color:var(--muted)}
   .tab:hover {background:var(--row-hover); color:var(--text)}
   .tab.active {color:var(--violet); background:color-mix(in srgb, var(--violet) 12%, transparent); box-shadow:none}
@@ -782,16 +782,17 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
     </div>
   </header>
 
-  <nav class="tabs" id="tabs" role="tablist" aria-label="功能分区">
+  <nav class="farm-nav" id="farmNav" aria-label="插件导航">
     <div class="side-brand">
       <div class="sb-logo">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9"/><path d="M12 9C12 5 9 3 5 3c0 4 3 6 7 6z" fill="currentColor" fill-opacity=".28"/><path d="M12 13c0-4 3-6 7-6 0 4-3 6-7 6z" fill="currentColor" fill-opacity=".28"/></svg>
       </div>
       <div>
         <div class="sb-name">农场桥接助手</div>
-        <div class="sb-sub">FARM BRIDGE</div>
+        <div class="sb-sub" id="sideVersion"></div>
       </div>
     </div>
+    <div class="farm-tabs" id="tabs" role="tablist" aria-label="农场功能">
     <button class="tab active" id="tab-accounts" role="tab" aria-selected="true" aria-controls="panel-accounts" data-tab="accounts">
       <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>
       <span>账号管理</span> <span class="cnt" id="tabCntAccounts">–</span></button>
@@ -800,10 +801,16 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
       <span>面板管理</span> <span class="cnt" id="tabCntPanels">–</span></button>
     <button class="tab" id="tab-activity" role="tab" aria-selected="false" aria-controls="panel-activity" tabindex="-1" data-tab="activity">
       <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
-      <span>动态</span> <span class="cnt" id="tabCntActivity">–</span></button>
+      <span>任务动态</span> <span class="cnt" id="tabCntActivity">–</span></button>
     <button class="tab" id="tab-settings" role="tab" aria-selected="false" aria-controls="panel-settings" tabindex="-1" data-tab="settings">
       <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 3.6 15a1.7 1.7 0 0 0-1.55-1H2a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 3.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 8 4.6h.09A1.7 1.7 0 0 0 9 3.05V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
       <span>设置</span></button>
+    </div>
+    <a class="module-link" id="levelupLink" href="./levelup/" aria-label="QQ 等级机器人" hidden>
+      <svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4m-2 0h4M8 13h.01M16 13h.01M9 17h6"/></svg>
+      <span class="module-label">QQ 等级机器人</span><span class="module-label-short" aria-hidden="true">等级机器人</span>
+      <svg class="module-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
     <div class="side-foot">
       <div class="sf-title">概览</div>
       <div class="sf-row"><span>接入面板</span><b id="sfPanels">–</b></div>
@@ -1112,13 +1119,15 @@ const THEME_KEY='mengka-admin-theme', THEME_ORDER=['auto','light','dark']
 const THEME_LABEL={auto:'跟随系统',light:'浅色',dark:'深色'}
 const THEME_ICON={auto:ICONS.auto,light:ICONS.sun,dark:ICONS.moon}
 function applyTheme(mode){
+  if(!THEME_ORDER.includes(mode))mode='auto'
   const dark=mode==='dark'||(mode==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches)
   document.documentElement.dataset.theme=dark?'dark':'light'
   document.documentElement.dataset.mode=mode
-  const b=$('btnTheme'); if(b){b.innerHTML=THEME_ICON[mode];b.title=`主题：${THEME_LABEL[mode]}（点击切换）`}
+  const b=$('btnTheme'); if(b){b.innerHTML=THEME_ICON[mode];b.title=`主题：${THEME_LABEL[mode]}（点击切换）`;b.setAttribute('aria-label',b.title)}
 }
 applyTheme(localStorage.getItem(THEME_KEY)||'auto')
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if((localStorage.getItem(THEME_KEY)||'auto')==='auto')applyTheme('auto')})
+window.addEventListener('storage',event=>{if(event.key===THEME_KEY)applyTheme(event.newValue||'auto')})
 set('btnTheme', b => b.onclick = () => {
   const cur=localStorage.getItem(THEME_KEY)||'auto'
   const next=THEME_ORDER[(THEME_ORDER.indexOf(cur)+1)%THEME_ORDER.length]
@@ -1150,16 +1159,24 @@ function showTab(name) {
   if(typeof onTabChanged==='function') onTabChanged(name)
 }
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => showTab(t.dataset.tab))
-// 标签页键盘导航：左右方向键 / Home / End
-$('tabs')?.addEventListener('keydown', e => {
-  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+// 横向与纵向导航使用对应的方向键。
+const desktopFarmTabs = matchMedia('(min-width:1024px)')
+function syncFarmTabOrientation() {
+  $('tabs').setAttribute('aria-orientation', desktopFarmTabs.matches ? 'vertical' : 'horizontal')
+}
+syncFarmTabOrientation()
+desktopFarmTabs.addEventListener('change', syncFarmTabOrientation)
+$('tabs').addEventListener('keydown', e => {
+  const previous = desktopFarmTabs.matches ? 'ArrowUp' : 'ArrowLeft'
+  const following = desktopFarmTabs.matches ? 'ArrowDown' : 'ArrowRight'
+  if (![previous, following, 'Home', 'End'].includes(e.key)) return
   const tabs = [...document.querySelectorAll('.tab')]
   const i = tabs.indexOf(document.activeElement)
   if (i < 0) return
   e.preventDefault()
   const next = e.key === 'Home' ? 0
     : e.key === 'End' ? tabs.length - 1
-    : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
+    : (i + (e.key === following ? 1 : -1) + tabs.length) % tabs.length
   tabs[next].focus()
   showTab(tabs[next].dataset.tab)
 })
@@ -1622,8 +1639,10 @@ function accountViewKey(s){
 function render(s){
   try {
     STATE=s
+    $('levelupLink').hidden=!s.levelup_available
     syncAccountInputs(s)
     set('ver', e => e.textContent='v'+s.version)
+    set('sideVersion', e => e.textContent='v'+s.version)
     set('fInstanceId', e => e.textContent=s.instance_id||'–')
     set('fDataPath', e => e.textContent=s.data_path||'–')
     set('updatedAt', e => e.textContent='更新于 '+new Date(s.now).toLocaleTimeString('zh-CN',{hour12:false}))

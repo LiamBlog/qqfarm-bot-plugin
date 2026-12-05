@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -24,8 +25,15 @@ const (
 	ipcMaxFrame = 16 << 20
 )
 
-var version = "3.15.1"
+var version = "4.0.0"
 var instanceIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+type ipcActionError struct {
+	message string
+	result  map[string]any
+}
+
+func (e *ipcActionError) Error() string { return e.message }
 
 // connection 框架写入的受控连接文件。
 type connection struct {
@@ -131,7 +139,17 @@ func (c *IPC) run(onEvent func(map[string]any)) error {
 		case "event":
 			if onEvent != nil {
 				if data, ok := msg["data"].(map[string]any); ok {
-					go onEvent(data)
+					if data["post_type"] == "friend_message" {
+						// Message IDs can exceed JavaScript's safe integer range.
+						decoder := json.NewDecoder(bytes.NewReader(line))
+						decoder.UseNumber()
+						var frame struct{ Data map[string]any }
+						if err := decoder.Decode(&frame); err == nil {
+							onEvent(frame.Data)
+						}
+					} else {
+						go onEvent(data)
+					}
 				}
 			}
 		}
@@ -154,6 +172,10 @@ func (c *IPC) call(action string, params map[string]any) (any, error) {
 
 // callContext 取消的是本地等待，不能撤销已经发出的 action；调用方不可据此盲目重放。
 func (c *IPC) callContext(ctx context.Context, action string, params map[string]any) (any, error) {
+	return c.callWithTimeout(ctx, action, params, 30*time.Second)
+}
+
+func (c *IPC) callWithTimeout(ctx context.Context, action string, params map[string]any, responseTimeout time.Duration) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -190,7 +212,7 @@ func (c *IPC) callContext(ctx context.Context, action string, params map[string]
 	if err := c.write(map[string]any{"type": "action", "id": id, "action": action, "params": params}); err != nil {
 		return nil, fmt.Errorf("IPC 写入失败：%w", err)
 	}
-	timer := time.NewTimer(30 * time.Second)
+	timer := time.NewTimer(responseTimeout)
 	defer timer.Stop()
 	decode := func(msg map[string]any) (any, error) {
 		if ok, _ := msg["ok"].(bool); !ok {
@@ -198,7 +220,7 @@ func (c *IPC) callContext(ctx context.Context, action string, params map[string]
 			if text == "" {
 				text = "action 调用失败"
 			}
-			return nil, errors.New(text)
+			return nil, &ipcActionError{message: text, result: msg}
 		}
 		return msg["data"], nil
 	}

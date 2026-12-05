@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="${1:-3.15.2}"
+VERSION="${1:-4.0.0}"
 TARGET="${2:-all}"
 case "$TARGET" in
   all)             TARGETS=("linux/amd64" "linux/arm64" "windows/amd64") ;;
@@ -35,10 +35,9 @@ for SPEC in "${TARGETS[@]}"; do
   NAME="qqfarm-bot-ipc-plugin-${GOOSV}-${GOARCHV}-${VERSION}"
   PKG="$OUT/package-${GOOSV}-${GOARCHV}"
   BIN="qqfarm-bot"
-  MIN_FRAMEWORK="3.0.0"
+  MIN_FRAMEWORK="3.0.7"
   if [ "$GOOSV" = "windows" ]; then
     BIN="qqfarm-bot.exe"
-    MIN_FRAMEWORK="3.0.7"
   fi
 
   echo "[1/4] 编译 ${GOOSV}/${GOARCHV}"
@@ -50,6 +49,7 @@ for SPEC in "${TARGETS[@]}"; do
   rm -rf "$PKG"; mkdir -p "$PKG/bin"
   cp "bin/${BIN%.exe}-${GOOSV}-${GOARCHV}${BIN#qqfarm-bot}" "$PKG/bin/$BIN"
   chmod 755 "$PKG/bin/$BIN"
+  cp THIRD-PARTY-NOTICES.txt "$PKG/"
   cat > "$PKG/mengka-plugin.json" <<JSON
 {
   "schema": 3,
@@ -59,15 +59,15 @@ for SPEC in "${TARGETS[@]}"; do
   "version": "${VERSION}",
   "min_framework": "${MIN_FRAMEWORK}",
   "author": "mengka-bot",
-  "notes": "将登录账号的 QQ 农场 Code 自动推送到 qq-farm-bot / qq-farm-bot-404 面板（任务中心、分组路由与可视化管理，${GOOSV}-${GOARCHV}）",
+  "notes": "QQ 农场 Code 推送与 QQ 等级机器人（可在管理页启用，${GOOSV}-${GOARCHV}）",
   "runtime": {
     "entry": "bin/${BIN}",
     "args": [],
     "transport": "native-ipc-v1",
     "api_version": "1",
     "admin": true,
-    "actions": ["get_bot_list", "get_qq_classic_farm_code"],
-    "events": ["bot_online", "bot_offline"]
+    "actions": ["get_bot_list", "get_qq_classic_farm_code", "get_account_management_context", "get_device_profile_list", "create_device_profile", "send_friend_msg", "upload_friend_image", "file_transfer", "add_account", "update_account", "offline_account", "login_account", "query_login_qr", "scan_qr", "auth_qr", "get_security_verify_methods", "get_security_verify_qr", "query_security_verify_qr", "get_sms", "check_sms", "submit_identity_phone", "confirm_identity_sms", "level_task_management"],
+    "events": ["bot_online", "bot_offline", "friend_message"]
   }
 }
 JSON
@@ -81,7 +81,7 @@ JSON
 
   echo "[4/4] 打包 ${NAME}"
   TAR_TMP="$OUT/${NAME}.tar"
-  tar --format=ustar --mode=0644 -cf "$TAR_TMP" -C "$PKG" mengka-plugin.json
+  tar --format=ustar --mode=0644 -cf "$TAR_TMP" -C "$PKG" mengka-plugin.json THIRD-PARTY-NOTICES.txt
   tar --format=ustar --mode=0755 -rf "$TAR_TMP" -C "$PKG" bin
   gzip -n -c "$TAR_TMP" > "$OUT/${NAME}.tar.gz"
   rm -f "$TAR_TMP"
