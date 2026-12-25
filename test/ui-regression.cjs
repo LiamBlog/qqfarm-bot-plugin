@@ -48,7 +48,31 @@ assert((await page.locator('#panelList .panel-card').first().textContent()).incl
  assert(Math.abs(addPanelBox.x+addPanelBox.width/2-addPanelViewport.width/2)<2,`add-panel wizard horizontally off-center: ${JSON.stringify({addPanelBox,addPanelViewport})}`);
  assert(Math.abs(addPanelBox.y+addPanelBox.height/2-addPanelViewport.height/2)<2,`add-panel wizard vertically off-center: ${JSON.stringify({addPanelBox,addPanelViewport})}`);
  await page.locator('#wizardClose').click();await page.screenshot({path:path.join(out,'desktop-panels.png'),fullPage:true});await page.locator('#setupStart').click();await page.locator('#wLabel').fill('第三面板');await page.locator('#wURL').fill('http://third.example.test');await page.locator('#wizardNext').click();await page.locator('#wSecret').fill('mock-token-only');await page.locator('#wizardNext').click();await page.locator('#wizardProbe').click();await page.waitForFunction(()=>document.querySelector('#wizardProbeResult').textContent.includes('连接正常'));await page.locator('#wizardNext').click();assert((await page.locator('#wizardReview').textContent()).includes('3 个账号'));await page.screenshot({path:path.join(out,'setup-wizard.png')});await page.locator('#wizardClose').click();assert.equal(await page.locator('#wSecret').inputValue(),'');
- await page.locator('#tab-activity').click();await page.locator('[data-cancel-task]').click();assert(calls.some(c=>c.path==='/api/tasks/cancel'&&c.body.id==='waiting-1'));const retriesBeforeConfirm=calls.filter(c=>c.path==='/api/tasks/retry').length;await page.locator('#retryFailed').click();assert(await page.locator('#actionConfirm').isVisible());assert.equal(calls.filter(c=>c.path==='/api/tasks/retry').length,retriesBeforeConfirm);await page.locator('#actionConfirmAccept').click();await page.waitForTimeout(80);assert.equal(calls.filter(c=>c.path==='/api/tasks/retry').length,retriesBeforeConfirm+1);assert(calls.some(c=>c.path==='/api/tasks/retry'&&c.body.id==='failed-1'));assert(!calls.some(c=>c.path==='/api/tasks/retry'&&c.body.id==='waiting-1'));await page.locator('#histAccount').fill('10001');await page.locator('#histOutcome').selectOption('success');await page.locator('#histFrom').fill('2026-11-01');await page.locator('#historyQuery button').click();await page.waitForTimeout(100);assert(calls.some(c=>c.path==='/api/history'&&c.query.includes('account=10001')&&c.query.includes('outcome=success')&&c.query.includes('from=2026-11-01')));await page.screenshot({path:path.join(out,'desktop-tasks.png'),fullPage:true});
+ await page.locator('#tab-activity').click();
+ const taskResponse=path=>page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===path);
+ const cancelled=taskResponse('/api/tasks/cancel');
+ await page.locator('[data-cancel-task]').click();
+ assert((await cancelled).ok());
+ assert(calls.some(c=>c.path==='/api/tasks/cancel'&&c.body.id==='waiting-1'));
+ const retries=()=>calls.filter(c=>c.path==='/api/tasks/retry');
+ const retriesBeforeConfirm=retries().length;
+ await page.locator('#retryFailed').click();
+ assert(await page.locator('#actionConfirm').isVisible());
+ assert.equal(retries().length,retriesBeforeConfirm);
+ const retried=taskResponse('/api/tasks/retry');
+ await page.locator('#actionConfirmAccept').click();
+ assert((await retried).ok());
+ await page.locator('#histAccount').fill('10001');
+ await page.locator('#histOutcome').selectOption('success');
+ await page.locator('#histFrom').fill('2026-11-01');
+ const filteredHistory=page.waitForResponse(r=>{
+  const {pathname,searchParams:q}=new URL(r.url());
+  return r.request().method()==='GET'&&pathname==='/api/history'&&q.get('account')==='10001'&&q.get('outcome')==='success'&&q.get('from')==='2026-11-01';
+ });
+ await page.locator('#historyQuery button').click();
+ assert((await filteredHistory).ok());
+ assert.deepEqual(retries().slice(retriesBeforeConfirm).map(c=>c.body.id),['failed-1']);
+ await page.screenshot({path:path.join(out,'desktop-tasks.png'),fullPage:true});
  // Theme controls keep existing auto/light/dark behavior, with readable brand colors.
  await page.locator('#tab-accounts').click();
  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()),'#005c70');
@@ -74,7 +98,7 @@ assert((await page.locator('#panelList .panel-card').first().textContent()).incl
    await p.locator('#groupFilter').focus();await p.keyboard.press('Escape');assert.equal(await p.locator('#accountFilters').isVisible(),false);assert(await p.locator('#accountFilterToggle').evaluate(e=>e===document.activeElement));
    await p.locator('#bulkClear').click();assert.equal(await p.locator('#bulkBar').isVisible(),false);
    await p.locator('#accountFilterToggle').click();await p.screenshot({path:path.join(out,`${width}-filters.png`),fullPage:true});
-   await p.locator('#search').fill('<img src=x onerror=alert(1)>');await p.waitForTimeout(180);
+   await p.locator('#search').fill('<img src=x onerror=alert(1)>');await p.locator('#accountCards .empty').waitFor({state:'visible'});
    assert.equal(await p.locator('#accountCards .empty img').count(),0);assert((await p.locator('#accountCards .empty').textContent()).includes('<img'));
    await p.locator('#accountCards [data-reset-account-filters]').click();assert.equal(await p.locator('#search').inputValue(),'');assert.equal(await p.locator('#groupFilter').inputValue(),'');assert.equal(await p.locator('#accountCards .acc-card').count(),8);
    await p.locator('#accountFilterToggle').click();await p.locator('#btnTheme').click();await p.locator('#btnTheme').click();
