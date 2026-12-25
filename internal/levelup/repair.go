@@ -34,20 +34,24 @@ func collectTasks(v any, out map[string][]Object) {
 	}
 }
 
-func canRepairTask(rows []Object, today string) bool {
+func repairable(rows []Object, today string, restorePC bool) bool {
 	incomplete := false
 	for _, row := range rows {
 		done, hasDone := row["is_done"].(bool)
 		status := row["status"]
-		if done || Int(status) == 1 || Bool(row["is_paid_task"]) {
+		if !restorePC && (done || Int(status) == 1) || Bool(row["is_paid_task"]) {
 			return false
 		}
 		switch Str(status) {
-		case "1", "completed", "confirmed", "running", "pending", "unavailable", "ineligible", "skipped":
+		case "1", "completed", "confirmed":
+			if !restorePC {
+				return false
+			}
+		case "running", "pending", "unavailable", "ineligible", "skipped":
 			return false
 		}
 		// Today's sign-in can be complete even when no reward is due.
-		if date := Str(row["action_done_date"]); Bool(row["action_done"]) && (date == today || date == "") {
+		if date := Str(row["action_done_date"]); !restorePC && Bool(row["action_done"]) && (date == today || date == "") {
 			return false
 		}
 		for _, key := range []string{"available", "can_execute", "executable", "eligible"} {
@@ -55,7 +59,7 @@ func canRepairTask(rows []Object, today string) bool {
 				return false
 			}
 		}
-		incomplete = incomplete || hasDone || Int(status) == 0 || Str(status) == "0"
+		incomplete = incomplete || restorePC || hasDone || Int(status) == 0 || Str(status) == "0"
 	}
 	return incomplete
 }
@@ -73,20 +77,6 @@ func panelMatchesAccount(payload Object, qq int64) bool {
 		found = true
 	}
 	return found
-}
-
-// Keep automatic PC execution limited to a Linux instance already linked to this QQ.
-// The framework can provision one implicitly when pc_protocol_id is omitted.
-func repairPCProtocol(d Directory, qq int64, settings Object, fallback *int64) (int64, bool) {
-	wanted := fallback
-	if id := Int(settings["pc_protocol_id"]); id >= 0 {
-		wanted = &id
-	}
-	b, err := findConfiguredBot(d, qq, "linux", wanted)
-	if err != nil || b == nil || b.NT != 1 {
-		return 0, false
-	}
-	return b.PID, true
 }
 
 func (e *Engine) repair(qq int64) error {
@@ -159,16 +149,24 @@ func (e *Engine) repair(qq int64) error {
 	run := selector(qq, pad.PID)
 	run["operation"] = "run"
 	for _, name := range selected {
-		if !includes(supported, name) || !canRepairTask(tasks[name], today) {
+		if !includes(supported, name) || !repairable(tasks[name], today, name == pcOnlineTask) {
 			continue
 		}
 		if name == pcOnlineTask {
-			id, ok := repairPCProtocol(d, qq, settings, e.Config.LinuxProtocolID)
-			if !ok {
+			wanted := e.Config.LinuxProtocolID
+			id := Int(settings["pc_protocol_id"])
+			if id >= 0 {
+				wanted = &id
+			}
+			pc, lookupErr := findConfiguredBot(d, qq, "linux", wanted)
+			if lookupErr != nil || pc == nil && id >= 0 || pc != nil && pc.NT != 1 {
 				hint = "\n" + e.replyText("repair_pc_hint")
 				continue
 			}
-			run["pc_protocol_id"] = id
+			// An omitted selector lets Mengka provision the same QQ's Linux instance.
+			if pc != nil {
+				run["pc_protocol_id"] = pc.PID
+			}
 		}
 		batch = append(batch, name)
 	}

@@ -12,9 +12,9 @@ QQ 等级机器人集成到 `qqfarm-bot`，安装包同时包含农场面板和�
 2. 选择已在线的 NT Pad 机器人，以及启用的 Pad 和 Linux 协议，保存设置。
 3. 用好友账号向机器人私聊发送 `等级菜单`。菜单提供本人登录与验证、项目管理和等级任务补挂。管理页可以配置项目别名和回复模板。
 
-合并版安装包要求萌卡 NT 3.0.7 或更新版本。等级功能以 3.2.3 的接口为适配目标，需要框架授予相应的登录与等级任务权限。
+合并版安装包要求萌卡 NT 3.8.3 或更新版本。等级功能需要框架授予相应的登录与等级任务权限。
 
-`立即补挂` 会先刷新萌卡任务面板，按已开启的项目筛选可补挂任务，并在后台执行。机器人按框架逐项结果反馈已确认和未确认的任务。电脑在线补挂需要已关联的同号 Linux 实例，可先发送 `电脑登录`。
+`立即补挂` 会先刷新萌卡任务面板，按已开启的项目筛选可补挂任务，并在后台执行。机器人按框架逐项结果反馈已确认和未确认的任务。手动补挂已选的「电脑QQ在线」会尝试恢复同号 Linux 登录，即使今日已完成。未指定实例时，框架可在执行时自动创建无密码 Linux 账号。仅保存计划不会创建账号。
 
 任务中心同时展示农场推送和插件发起的等级补挂，补挂记录包含逐项结果与耗时。响应超时、断线或插件重启时，插件仅查询框架状态，不会自动重新执行补挂。只有 `status=confirmed` 且 `success=true` 的项目算确认完成。仍无法确认的记录会保留并阻止同账号重复提交；自动查询持续最多 24 小时，随后可手动查询，或核对框架后选择「已人工核实」。人工结束至少等待提交后 16 分钟，且不撤销远端任务。清理日志只删除已结束记录。
 
@@ -29,6 +29,13 @@ QQ 等级机器人集成到 `qqfarm-bot`，安装包同时包含农场面板和�
 等级模块来自 [laoluo21/laoluo-levelup](https://github.com/laoluo21/laoluo-levelup/) `v0.3.6`。许可证见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。
 
 ## 版本记录
+
+### 4.5.0 · 2026-12-25
+
+- 管理界面升级为液态玻璃风格，加入深浅色波纹背景、折射卡片和悬浮导航。系统开启减少透明度时自动切换为实色。
+- 适配萌卡 3.8.3，设备由框架自动分配，兼容离线设备 ID 0。Linux 登录保留已有配置，NT 验证采用专用接口。
+- 支持 Linux QQ 农场推送。批量推送按 QQ 和目标面板去重，优先选择在线 Android，保留各协议的独立路由。
+- 手动补挂已选的电脑在线任务可恢复登录，未指定 Linux 实例时由框架自动匹配或创建。
 
 ### 4.4.0 · 2026-12-06
 
@@ -245,24 +252,24 @@ QQ 等级机器人集成到 `qqfarm-bot`，安装包同时包含农场面板和�
 ## 构建
 
 ```bash
-bash build.sh                 # 默认版本 4.2.0，一次生成三个平台的 TAR.GZ 插件包
-bash build.sh 4.2.0 all       # Linux amd64 + Linux arm64 + Windows amd64
-bash build.sh 4.2.0 linux     # 仅 Linux 双架构
-bash build.sh 4.2.0 windows   # 仅 Windows amd64（bin/qqfarm-bot.exe）
-# 单平台：bash build.sh 4.2.0 amd64
+bash build.sh                 # 默认版本 4.5.0，一次生成三个平台的 TAR.GZ 插件包
+bash build.sh 4.5.0 all       # Linux amd64 + Linux arm64 + Windows amd64
+bash build.sh 4.5.0 linux     # 仅 Linux 双架构
+bash build.sh 4.5.0 windows   # 仅 Windows amd64（bin/qqfarm-bot.exe）
+# 单平台：bash build.sh 4.5.0 amd64
 ```
 
 构建要求：Go 1.25+、Bash，以及 `tar`、`gzip`、`sha256sum` 等常用命令。`CGO_ENABLED=0`（脚本已设置）；Linux 产物为静态链接 ELF，不依赖容器 glibc；Windows 产物为 PE 可执行文件。
 
 默认在 `dist/` 生成以下三个可导入插件包，每个包另附同名 `.tar.gz.sha256` 校验文件：
 
-| 平台 | 插件包（以 4.2.0 为例） |
+| 平台 | 插件包（以 4.5.0 为例） |
 | --- | --- |
-| Linux amd64 | `qqfarm-bot-ipc-plugin-linux-amd64-4.2.0.tar.gz` |
-| Linux arm64 | `qqfarm-bot-ipc-plugin-linux-arm64-4.2.0.tar.gz` |
-| Windows amd64 | `qqfarm-bot-ipc-plugin-windows-amd64-4.2.0.tar.gz` |
+| Linux amd64 | `qqfarm-bot-ipc-plugin-linux-amd64-4.5.0.tar.gz` |
+| Linux arm64 | `qqfarm-bot-ipc-plugin-linux-arm64-4.5.0.tar.gz` |
+| Windows amd64 | `qqfarm-bot-ipc-plugin-windows-amd64-4.5.0.tar.gz` |
 
-三个包均将 `mengka-plugin.json` 放在压缩包根目录，入口位于 `bin/`；Linux 入口保留执行权限。Windows 包要求萌卡 NT 3.0.7 或更高版本。GitHub Release 同样直接提供这三个 `.tar.gz` 插件包及校验文件。
+三个包均将 `mengka-plugin.json` 放在压缩包根目录，入口位于 `bin/`；Linux 入口保留执行权限。Windows 包要求萌卡 NT 3.8.3 或更高版本。GitHub Release 同样直接提供这三个 `.tar.gz` 插件包及校验文件。
 
 ## 联调
 
@@ -270,18 +277,18 @@ bash build.sh 4.2.0 windows   # 仅 Windows amd64（bin/qqfarm-bot.exe）
 node test/ipc-host.mjs
 ```
 
-模拟框架宿主 + qq-farm-bot 面板，覆盖 32 项：hello/ready、管理端闸门、仅 Android 过滤、旧配置迁移、启动推送、`bot_online` 推送、推送全部、连通测试（可达/不可达）、备注落盘、多面板、去重、5xx 重试、历史条数、页面、清空动态。
+模拟框架宿主 + qq-farm-bot 面板，覆盖 32 项：hello/ready、管理端闸门、农场协议过滤、旧配置迁移、启动推送、`bot_online` 推送、推送全部、连通测试（可达/不可达）、备注落盘、多面板、去重、5xx 重试、历史条数、页面、清空动态。
 
 ## 与 Node 版的行为对齐
 
 - 数据文件完全兼容：`config.json`、`remarks.json`、`activity.json`、`farm-tokens.json` 同格式，可原地升级
 - 接口一致：`/api/state`、`/api/push`、`/api/push_all`、`/api/test_panel`、`/api/config`、`/api/remarks`、`/api/history_clear`、`/api/managed/health`
 - 同样的重试策略：网络异常与 5xx 写请求各重试一次；401 清 token 重登一次
-- 同样的推送策略：仅 Android；「推送全部」2 路并发；60 秒自动推送节流；Code 保鲜每 10 分钟检查
+- 同样的推送策略：Android 和 Linux QQ；「推送全部」2 路并发；60 秒自动推送节流；Code 保鲜每 10 分钟检查
 
 ## 安装
 
-框架管理端 → 插件 → 导入 `dist/qqfarm-bot-ipc-plugin-linux-amd64-4.2.0.tar.gz`。插件 ID 未变，导入后会替换原实例，数据目录 `/data` 保留。
+框架管理端 → 插件 → 导入 `dist/qqfarm-bot-ipc-plugin-linux-amd64-4.5.0.tar.gz`。插件 ID 未变，导入后会替换原实例，数据目录 `/data` 保留。
 
 ## 卸载/回滚
 
@@ -305,7 +312,7 @@ node test/ipc-host.mjs
 go vet ./...
 go test ./...
 # 有 C 编译器的环境运行：go test -race ./...
-bash build.sh 4.2.0 amd64
+bash build.sh 4.5.0 amd64
 node test/ipc-host.mjs
 # UI 测试依赖仅用于开发，Linux/CI 使用 Chromium
 npm install --no-save playwright@1.62.1

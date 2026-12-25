@@ -76,9 +76,6 @@ func (e *Engine) AccountPlan(input AccountPlan) (Object, error) {
 				return nil, errors.New("请选择同号已关联的 Linux 实例")
 			}
 		}
-		if includes(input.Tasks, pcOnlineTask) && input.PC == nil {
-			return nil, errors.New("电脑在线项目需要明确选择同号 Linux 实例")
-		}
 		p := selector(input.QQ, *input.PID)
 		p["operation"] = "settings"
 		p["tasks"] = input.Tasks

@@ -12,6 +12,7 @@ func TestRepairUsesCurrentPlanOrderAndLinkedPC(t *testing.T) {
 	api.accounts = append(api.accounts, account(user, 0, 2, 1, "pad"), account(user, 2, 3, 0, "linux"))
 	api.settings["selected_tasks"] = []any{pcOnlineTask, "浏览动态", "签到"}
 	api.settings["pc_protocol_id"] = int64(2)
+	Obj(api.taskRows[2])["is_done"] = true
 	api.runResult = Object{"status": "completed", "results": []any{
 		Object{"task": pcOnlineTask, "success": true, "status": "confirmed"},
 		Object{"task": "浏览动态", "success": true, "status": "accepted"},

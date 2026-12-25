@@ -429,7 +429,7 @@ function renderPlan(data, owner) {
   $('planFields').classList.remove('hidden');
   $('planEnabled').checked=!!data.settings.schedule_enabled;
   $('planTime').value=data.settings.schedule_time || '04:00';
-  $('planPC').replaceChildren(new Option('不修改框架关联',''));
+  $('planPC').replaceChildren(new Option('框架自动匹配（执行时可创建 Linux 实例）',''));
   for(const item of data.linux||[])$('planPC').add(new Option('Linux · ID '+item.id+(item.online?' · 在线':' · 离线'),String(item.id)));
   const pid=data.settings.pc_protocol_id;
   if(pid!==undefined && pid!==null && ![...$('planPC').options].some(o=>o.value===String(pid)))$('planPC').add(new Option('当前关联 · ID '+pid,String(pid)));

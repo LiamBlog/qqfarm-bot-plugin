@@ -737,3 +737,79 @@ body .panel-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1
  .drawer-head {padding:18px}
  .drawer-body {padding:16px}
 }
+
+/* Tide glass. Keep opaque semantic colors for text, native menus and fallbacks. */
+:root[data-theme] {
+  --text:#0b2b43; --muted:#264862; --faint:#38566d; --accent:#005c70; --primary:#006477; --primary-hover:#004b60; --on-primary:white;
+  --accent-soft:#c2eff2; --ring:#00768b; --line:#3562872b; --line2:#3558794d; --row-hover:#ffffff61;
+  --pane:#f5fcff91; --lens:#f5ffff45; --inlay:#f8fdff73; --raised:#f9ffffa1; --overlay:#f3fbffe8;
+  --rim:#ffffffac; --spark:#ffffffee; --shade:#14518330; --flare:#ffffff61;
+  --edge:inset 0 1px 1px var(--spark),inset 1.5px 0 1px #ffffff3d,inset -1.5px -2px 3px var(--shade),inset 0 -1px 1px #9fffff70;
+  --float:var(--edge),0 2px 4px #1839610c,0 12px 32px -12px var(--shade);
+  --wash:linear-gradient(132deg,var(--flare),transparent 29%,transparent 72%,#88dfff18);
+}
+:root[data-theme=dark] {
+  --text:#f2fbff; --muted:#d0e4f4; --faint:#bbd1e3; --accent:#8bf2ec; --accent-soft:#104552; --primary:#82eee4; --primary-hover:#aff9ed; --on-primary:#042a35;
+  --line:#bfdfff27; --line2:#b8d5ee50; --ring:#8bf2ec; --row-hover:#a8ebff17;
+  --pane:#081f39a6; --lens:#05193366; --inlay:#081a303f; --raised:#accfff20; --overlay:#0a2239eb;
+  --rim:#d6faff42; --spark:#eefcff59; --shade:#00102780; --flare:#d1eeff22;
+}
+html {background:#c2e3f5}
+html[data-theme=dark] {background:#091b32}
+html body {background:none;isolation:isolate}
+.tide {position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+[data-theme=dark] .tide {filter:brightness(.64) saturate(1.15)}
+[data-theme=dark] #skyTint stop:nth-child(1) {stop-color:#114c76}
+[data-theme=dark] #skyTint stop:nth-child(2) {stop-color:#0f244c}
+[data-theme=dark] #skyTint stop:nth-child(3) {stop-color:#25357e}
+[data-theme=dark] #skyTint stop:nth-child(4) {stop-color:#423b9e}
+[data-theme=dark] #waveTint stop:nth-child(3) {stop-color:#195979}
+[data-theme=dark] #waveTint stop:nth-child(2) {stop-color:#0d818b}
+[data-theme=dark] #crestTint stop:nth-child(3) {stop-color:#3062ae}
+[data-theme=dark] #deepTint stop:nth-child(3) {stop-color:#125381}
+[data-theme=dark] #deepTint stop:nth-child(2) {stop-color:#12496c}
+[data-theme=dark] #glintTint stop:first-child {stop-color:#70eaff;stop-opacity:.41}
+body .farm-nav,body .tab-panel>.card,body .levelup-panel .card,body .levelup-panel .metric,body .stats .stat[data-stat]:nth-child(n),body .levelup-panel .nav,body .save-row,body .levelup-panel .savebar,body :is(.drawer,.panel-form,dialog,.setup-wizard) {
+  background:var(--wash),var(--material,var(--pane)); border:1px solid var(--rim); box-shadow:var(--float);
+  -webkit-backdrop-filter:blur(21px) saturate(130%);backdrop-filter:blur(21px) saturate(130%);
+}
+body .tab-panel>.card,body .levelup-panel .card {border-radius:24px}
+body .stats .stat[data-stat]:nth-child(n),body .levelup-panel .metric {
+  --material:var(--lens);border-radius:23px;backdrop-filter:var(--bend,blur(5px)) saturate(125%);
+  box-shadow:var(--float),inset 3px 2px 5px #ffffff47,inset -3px -3px 6px #66deff47;
+}
+body .farm-nav {--material:var(--lens);border-radius:26px}
+@media(min-width:1024px){body .farm-nav {inset:16px auto 16px 16px;height:auto;width:228px;padding-inline:12px}}
+@media(max-width:640px){body .farm-nav {left:5px;right:5px;bottom:4px;width:auto;padding-inline:3px;--material:var(--pane)}body .stats .stat[data-stat]:nth-child(n){border-radius:18px}body .tab-panel>.card{border-radius:20px}}
+body .farm-tabs .tab {color:var(--text);border-radius:18px}
+body .farm-tabs .tab.active,body .levelup-panel .nav button.active,body .acc-filter .chip.active {background:var(--raised);box-shadow:var(--float);color:var(--accent);border-radius:20px}
+body .side-brand .sb-logo,body .logo {background:linear-gradient(145deg,#20bfbd,#006c87 62%,#034770);color:white;box-shadow:var(--float)}
+body :is(.side-foot,.target-toolbar,.task-toolbar,.history-query,.task-item,.dw-sec,.settings-group,.group-route,.acc-filter,.table-wrap,.account-plan,.linked-account,.project-row),body #cfg .settings-group {background:var(--inlay);border-color:var(--line)}
+body :is(.acc-card,.panel-card,.status-chip,.head-status .pill),body .stats .stat[data-stat] .ico {background:var(--inlay);border-color:var(--rim);box-shadow:var(--edge)}
+body .panel-card.active {border-color:var(--accent)}
+body .stats .stat[data-stat] .ico {border-radius:50%}
+body :is(.drawer,.panel-form,dialog,.setup-wizard,.save-row),body .levelup-panel .savebar {--material:var(--overlay)}
+body .drawer-head {background:transparent}
+body :is(.btn:not(.primary),.mini-btn,.levelup-panel .button:not(.primary),.levelup-panel .copy) {background:var(--inlay);border-color:var(--rim);box-shadow:var(--edge);border-radius:999px}
+body :is(.btn,.mini-btn,.button):enabled:hover {background-color:var(--raised)}
+body .btn.primary,body .levelup-panel .button.primary:enabled {border-radius:999px;background:linear-gradient(180deg,#ffffff1a,transparent 55%),var(--primary);color:var(--on-primary);box-shadow:inset 0 1px 2px #fff8,0 4px 12px var(--shade);border-color:var(--rim)}
+body .btn.primary:enabled:hover,body .levelup-panel .button.primary:enabled:hover {background-color:var(--primary-hover)}
+body .wrap :is(select,textarea,input:not([type=checkbox],[type=radio],[type=range]),.search,.reply-preview) {background-color:var(--inlay);border-color:var(--line2);border-radius:14px}
+body option {background:var(--card);color:var(--text)}
+body .wrap table,body .wrap tbody,body .wrap td {background-color:transparent}
+body .wrap th {background:var(--raised)}
+body .wrap tbody tr:hover {background:var(--row-hover)}
+body .wrap :focus-visible {outline:2px solid var(--ring);outline-offset:2px}
+@media(prefers-reduced-transparency:reduce), (forced-colors:active){
+  .tide {display:none}
+  :root[data-theme] {--pane:var(--card);--lens:var(--card);--raised:var(--bg2);--overlay:var(--card);--inlay:var(--bg2);--wash:none;--float:none;--edge:none}
+  body * {backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
+body .freshness #btnReload,body .head-status .badge,body .account-controls .acc-filter {border:1px solid var(--rim);background:var(--inlay);box-shadow:var(--edge);border-radius:22px}
+body .acc-filter .chip:not(.active) {background:transparent}
+body #saveRow,body .levelup-panel .savebar {background:var(--overlay);border-color:var(--rim);box-shadow:var(--float)}
+/* A filtered ancestor would trap the mobile fixed save bar. */
+@media(max-width:640px){body #panel-settings>.card:has(#saveRow),body .levelup-panel .card:has(.savebar){-webkit-backdrop-filter:none;backdrop-filter:none;--material:var(--overlay)}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root[data-theme]{--pane:var(--card);--lens:var(--bg2);--overlay:var(--card)}}
+@media(max-width:640px){.tide {width:155%;left:-28%}body .farm-tabs .tab {color:var(--muted)}}
+@media(hover:hover){body .stats .stat[data-stat]:hover {--material:var(--pane)}}

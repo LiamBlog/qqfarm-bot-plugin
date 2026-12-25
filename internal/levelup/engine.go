@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -52,7 +51,7 @@ func directory(v any) (Directory, error) {
 		}
 		{
 			b := Bot{QQ: Int(r["self_id"]), PID: Int(p["id"]), Device: Int(dev["id"]), Status: Int(r["status"]), NT: Int(r["nt"]), Level: Int(r["level"]), Kind: kind, Raw: r}
-			if b.QQ < 10000 || b.PID < 0 || b.Device < 1 {
+			if b.QQ < 10000 || b.PID < 0 || b.Device < 0 {
 				return d, errors.New("ACCOUNT_SCHEMA")
 			}
 			d.Bots = append(d.Bots, b)
@@ -459,17 +458,8 @@ func (e *Engine) ensureAccount(qq int64, kind, password string) (*Bot, error) {
 		if b.PID != pid || b.NT != 1 {
 			return nil, errors.New("ACCOUNT_CONFIGURATION_CONFLICT")
 		}
-		for _, other := range d.Bots {
-			if other.Device == b.Device && (other.QQ != qq || other.PID != pid) {
-				return nil, errors.New("SHARED_DEVICE_CONFLICT")
-			}
-		}
-		if claim := st.Profiles[strconv.FormatInt(b.Device, 10)]; claim != "" && claim != owner {
-			return nil, errors.New("DEVICE_OWNER_CONFLICT")
-		}
 		if err = e.Store.Update(func(s *State) error {
-			s.Profiles[strconv.FormatInt(b.Device, 10)] = owner
-			if i, ok := s.Intents[owner]; ok && (i.Device == b.Device || i.Phase == "device_creating") {
+			if i, ok := s.Intents[owner]; ok && i.Phase == "sending" {
 				delete(s.Intents, owner)
 				if kind == "pad" {
 					s.Initialized[owner] = true
@@ -481,113 +471,23 @@ func (e *Engine) ensureAccount(qq int64, kind, password string) (*Bot, error) {
 		}
 		return b, nil
 	}
-	if i, ok := st.Intents[owner]; ok && i.Phase == "device_creating" {
-		return nil, &RemoteError{Code: "DEVICE_CREATE_RESULT_UNKNOWN", Uncertain: true}
-	}
 	if i, ok := st.Intents[owner]; ok && i.Phase == "sending" {
 		return nil, &RemoteError{Code: "CREATE_RESULT_UNKNOWN", Uncertain: true}
 	}
-	v, err := Call(e.API, "get_device_profile_list", Object{})
-	if err != nil {
-		return nil, err
-	}
-	profiles := Arr(v)
-	if profiles == nil {
-		return nil, errors.New("DEVICE_SCHEMA")
-	}
-	seenProfiles := map[int64]bool{}
-	for _, p := range profiles {
-		id := Int(Obj(p)["id"])
-		if id < 1 || seenProfiles[id] {
-			return nil, errors.New("DEVICE_SCHEMA")
-		}
-		seenProfiles[id] = true
-	}
-	id := int64(-1)
-	occupied := map[int64]bool{}
-	for _, b := range d.Bots {
-		occupied[b.Device] = true
-	}
-	for _, p := range profiles {
-		n := Int(Obj(p)["id"])
-		claim := st.Profiles[strconv.FormatInt(n, 10)]
-		if claim == owner && !occupied[n] {
-			if id >= 0 {
-				return nil, errors.New("MULTIPLE_OWNED_DEVICES")
-			}
-			id = n
-		}
-	}
-	if id < 0 {
-		for _, p := range profiles {
-			n := Int(Obj(p)["id"])
-			if n > id && !occupied[n] && st.Profiles[strconv.FormatInt(n, 10)] == "" {
-				id = n
-			}
-		}
-	}
-	if id < 1 {
-		// Persist before a non-idempotent request; a lost reply must never grow the pool on retry.
-		if err = e.Store.Update(func(s *State) error {
-			s.Intents[owner] = Intent{QQ: qq, PID: pid, Phase: "device_creating", At: time.Now().Unix()}
-			return nil
-		}); err != nil {
-			return nil, err
-		}
-		created, createErr := Call(e.API, "create_device_profile", Object{})
-		if createErr != nil {
-			if uncertain(createErr) {
-				return nil, &RemoteError{Code: "DEVICE_CREATE_RESULT_UNKNOWN", Uncertain: true}
-			}
-			if err = e.Store.Update(func(s *State) error { delete(s.Intents, owner); return nil }); err != nil {
-				return nil, err
-			}
-			return nil, createErr
-		}
-		id = Int(Obj(created)["id"])
-		if id < 1 {
-			return nil, &RemoteError{Code: "DEVICE_CREATE_RESULT_UNKNOWN", Uncertain: true}
-		}
-		// Reserve the returned ID immediately, even if the following refresh fails.
-		if occupied[id] || st.Profiles[strconv.FormatInt(id, 10)] != "" {
-			return nil, errors.New("DEVICE_OWNER_CONFLICT")
-		}
-		if err = e.Store.Update(func(s *State) error {
-			s.Profiles[strconv.FormatInt(id, 10)] = owner
-			s.Intents[owner] = Intent{QQ: qq, PID: pid, Device: id, Phase: "reserved", At: time.Now().Unix()}
-			return nil
-		}); err != nil {
-			return nil, err
-		}
-	}
-	// Other tools can mutate the framework while we allocate. Recheck all visible instances.
-	freshDevices, readErr := e.dir()
-	if readErr != nil {
-		return nil, readErr
-	}
-	for _, other := range freshDevices.Bots {
-		if other.Device == id {
-			return nil, errors.New("DEVICE_OWNER_CONFLICT")
-		}
-		if other.QQ == qq && other.PID == pid {
-			return nil, &RemoteError{Code: "CREATE_RESULT_UNKNOWN", Uncertain: true}
-		}
-	}
+	// Persist the account request before sending it. Mengka owns device allocation.
 	if err = e.Store.Update(func(s *State) error {
-		s.Profiles[strconv.FormatInt(id, 10)] = owner
-		s.Intents[owner] = Intent{QQ: qq, PID: pid, Device: id, Phase: "sending", At: time.Now().Unix()}
+		s.Intents[owner] = Intent{QQ: qq, PID: pid, Phase: "sending", At: time.Now().Unix()}
 		return nil
 	}); err != nil {
 		return nil, err
 	}
 	p := selector(qq, pid)
 	p["password"] = password
-	p["device_profile_id"] = id
 	p["nt"] = 1
 	_, err = Call(e.API, "add_account", p)
 	if err != nil {
 		if !uncertain(err) {
-			// A definitive rejection may be retried after fixing permissions; retain the device claim.
+			// A definitive rejection may be retried after fixing permissions.
 			if saveErr := e.Store.Update(func(s *State) error { delete(s.Intents, owner); return nil }); saveErr != nil {
 				return nil, saveErr
 			}
@@ -599,13 +499,8 @@ func (e *Engine) ensureAccount(qq int64, kind, password string) (*Bot, error) {
 		return nil, err
 	}
 	b, err = findConfiguredBot(fresh, qq, kind, &pid)
-	if err != nil || b == nil || b.Device != id || b.PID != pid {
+	if err != nil || b == nil || b.NT != 1 || b.PID != pid {
 		return nil, &RemoteError{Code: "CREATE_RESULT_UNKNOWN", Uncertain: true}
-	}
-	for _, other := range fresh.Bots {
-		if other.Device == id && (other.QQ != qq || other.PID != pid) {
-			return nil, errors.New("DEVICE_OWNER_CONFLICT")
-		}
 	}
 	if err = e.Store.Update(func(s *State) error {
 		delete(s.Intents, owner)

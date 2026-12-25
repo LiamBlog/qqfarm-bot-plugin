@@ -745,6 +745,24 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
 <link rel="stylesheet" href="levelup.css">
 </head>
 <body>
+<svg class="tide" aria-hidden="true" focusable="false" viewBox="0 0 1500 1000" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="skyTint" x2="1" y2=".35"><stop stop-color="#94d2e3"/><stop offset=".43" stop-color="#ddf5ff"/><stop offset=".78" stop-color="#b5d7ff"/><stop offset="1" stop-color="#b1b5f4"/></linearGradient>
+    <linearGradient id="crestTint" x2=".15" y2="1"><stop stop-color="#6488eb"/><stop offset=".34" stop-color="#95ccfc"/><stop offset=".52" stop-color="#e5ffff"/><stop offset="1" stop-color="#48b4cf"/></linearGradient>
+    <linearGradient id="waveTint" x2=".7" y2=".85"><stop stop-color="#3278ac"/><stop offset=".32" stop-color="#66d6da"/><stop offset=".54" stop-color="#c9fff7"/><stop offset=".8" stop-color="#7ccdde"/><stop offset="1" stop-color="#578fda"/></linearGradient>
+    <linearGradient id="deepTint" x2=".9" y2=".35"><stop stop-color="#2a95aa"/><stop offset=".4" stop-color="#80dcdc"/><stop offset=".68" stop-color="#bcf1ff"/><stop offset="1" stop-color="#6b8ee6"/></linearGradient>
+    <linearGradient id="glintTint" x2="0" y2="1"><stop stop-color="white" stop-opacity=".74"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+  </defs>
+  <path fill="url(#skyTint)" d="M0 0H1500V1000H0Z"/>
+  <path fill="url(#crestTint)" d="M0 40C390 490 720 425 1050 207S1440 32 1500 54V1000H0Z"/>
+  <path fill="url(#glintTint)" d="M0 40C390 490 720 425 1050 207S1440 32 1500 54V84C1060 -18 806 860 0 48Z"/>
+  <path fill="url(#waveTint)" d="M0 172C276 44 438 235 694 389S1220 528 1500 158V1000H0Z"/>
+  <path fill="url(#glintTint)" d="M0 172C276 44 438 235 694 389S1220 528 1500 158V176C1030 918 518 32 0 210Z"/>
+  <path fill="url(#deepTint)" d="M0 727C515 725 840 94 1500 420V1000H0Z"/>
+  <path fill="url(#glintTint)" d="M0 727C515 725 840 94 1500 420V458C846 103 546 761 0 815Z"/>
+  <path fill="url(#waveTint)" d="M0 813C466 415 1010 1090 1500 597V1000H0Z"/>
+  <g id="lensMaps"></g>
+</svg>
 <div class="wrap">
   <header>
     <div class="logo">
@@ -769,7 +787,7 @@ window.__adminInitialState=fetch('api/state?view=accounts&h=60',{cache:'no-store
       <button class="btn" id="btnReload" title="立即刷新">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span class="btn-t">刷新</span>
       </button>
-      <button class="btn primary" id="btnPushAll" title="推送全部在线安卓账号到当前面板">
+      <button class="btn primary" id="btnPushAll" title="推送全部在线 Android 或 Linux QQ 账号到当前面板">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
         <span class="btn-t">推送全部</span>
       </button>
@@ -1466,16 +1484,19 @@ function collectGroups(s){
 }
 
 /** 手机端账号卡片：与账号表同源数据，窄屏由 CSS 切换展示。 */
+function farmLabel(a){return a.protocol_type==='Linux'?'Linux QQ':a.platform||'未知'}
+function farmOrder(a,b){return Number(/android/i.test(b.platform))-Number(/android/i.test(a.platform))||a.protocol_id-b.protocol_id}
+function onlineFarm(g){return g?.instances.filter(a=>a.online).sort(farmOrder)[0]}
 function renderAccountCards(groups, s, emptyMsg){
   const el=$('accountCards'); if(!el) return
   let html
   if(!s.accounts.length){
-    html=`<div class="empty">${ICONS.off}<div>暂无 Android 账号<br><span class="faint">请在萌卡框架登录手机 / 平板协议账号</span></div></div>`
+    html=`<div class="empty">${ICONS.off}<div>暂无 Android 或 Linux QQ 账号<br><span class="faint">请在萌卡框架登录手机、平板或 Linux QQ 账号</span></div></div>`
   } else if(!groups.length){
     html=`<div class="empty">${ICONS.off}<div>${emptyMsg}</div></div>`
   } else {
   html=groups.map(g=>{
-    const insts=g.instances.slice().sort((x,y)=>((y.platform||'').includes('android')-(x.platform||'').includes('android'))||(x.protocol_id-y.protocol_id))
+    const insts=g.instances.slice().sort(farmOrder)
     const onlineN=insts.filter(a=>a.online).length
     const hits=panelHits(g.self_id)
     const head=`<div class="acc-head" data-self="${g.self_id}">
@@ -1492,15 +1513,15 @@ function renderAccountCards(groups, s, emptyMsg){
     const body=insts.map(a=>{
       const plat=(a.platform||'').toLowerCase(), isAndroid=plat.includes('android')
       const codePills=syncMarkup(g,s)
-      const pushBtn=a.online&&isAndroid
+      const pushBtn=a.online
         ? `<button class="mini-btn btnPush" data-self="${a.self_id}" data-proto="${a.protocol_id}" data-nick="${esc(a.nickname||'')}" title="按上方推送目标创建任务">${ICONS.upload}推送</button>`
-        : (a.online?'<span class="faint">协议不支持</span>':'')
+        : ''
       const cardKey=`${a.self_id}:${a.protocol_id}`
-      const canSelect=a.online&&isAndroid
+      const canSelect=a.online
       return `<div class="acc-inst">
         <div class="acc-row">
           ${canSelect?`<input type="checkbox" class="rowCheck c-check" aria-label="选择 ${esc(g.nickname||String(g.self_id))} 协议 ${a.protocol_id}" data-key="${cardKey}" ${selected.has(cardKey)?'checked':''}>`:''}
-          <span class="pill ${a.online?(isAndroid?'b':'n'):'n'}" title="${esc(a.protocol_version||a.platform||'')}">${isAndroid?ICONS.android:ICONS.pc}${esc(a.platform||'未知')} #${a.protocol_id}</span>
+          <span class="pill ${a.online?(isAndroid?'b':'n'):'n'}" title="${esc(a.protocol_version||a.platform||'')}">${isAndroid?ICONS.android:ICONS.pc}${esc(farmLabel(a))} #${a.protocol_id}</span>
           <span class="pill ${a.online?'g':'r'}"><span class="dot"></span>${a.online?'在线':'离线'}</span>
           <span class="acc-meta">Lv.${esc(a.level??'–')} · 友 ${esc(a.friend_count??'–')} / 群 ${esc(a.group_count??'–')}</span>
         </div>
@@ -1532,11 +1553,11 @@ function openAccount(selfId){
   $('dwNick').textContent=g.nickname||'未命名'
   $('dwQQ').textContent=g.self_id
 
-  const android=g.instances.find(a=>(a.platform||'').toLowerCase().includes('android'))
+  const farmBot=onlineFarm(g)
   const panels=Array.isArray(s.panels)?s.panels:[]
   const panelRows=panels.length?panels.map((p,i)=>({p,i})).sort((a,b)=>Number(!b.p.ok&&!b.p.checking)-Number(!a.p.ok&&!a.p.checking)).map(({p,i})=>{
     const hit=panelAccount(p,g.self_id)
-    const canPush=Boolean(android&&android.online)
+    const canPush=Boolean(farmBot&&farmBot.online)
     const pushBtn=canPush?`<button class="mini-btn" data-dwpush="${i}" title="推送到该面板">${ICONS.upload}${hit?'重推':'推送'}</button>`:''
     if(!hit) return `<div class="dw-item"><span>${esc(p.label)}</span><span class="pill n">未接入</span>${pushBtn}</div>`
     const code=hit.code?String(hit.code):''
@@ -1545,7 +1566,7 @@ function openAccount(selfId){
   }).join(''):'<div class="faint">尚未配置面板</div>'
 
   const instRows=insts.map(a=>`<div class="dw-item">
-    <span>${esc(a.platform||'未知')} #${a.protocol_id}</span>
+    <span>${esc(farmLabel(a))} #${a.protocol_id}</span>
     <span class="pill ${a.online?'g':'n'}">${a.online?'在线':'离线'}</span>
     <span class="faint">Lv.${esc(a.level??'–')} · 友 ${esc(a.friend_count??'–')} / 群 ${esc(a.group_count??'–')}</span>
   </div>`).join('')
@@ -1580,12 +1601,12 @@ function openAccount(selfId){
   })
   // 抽屉内：单面板重推
   $('drawerBody').querySelectorAll('[data-dwpush]').forEach(btn=>btn.onclick=async()=>{
-    if(!android) return
+    if(!farmBot) return
     btn.disabled=true
     const old=btn.innerHTML
     btn.innerHTML=`<span class="spin">${ICONS.refresh}</span>推送中`
     try{
-      await post('api/push',{self_id:Number(g.self_id),protocol_id:android.protocol_id,nickname:g.nickname||'',panel:Number(btn.dataset.dwpush)})
+      await post('api/push',{self_id:Number(g.self_id),protocol_id:farmBot.protocol_id,nickname:g.nickname||'',panel:Number(btn.dataset.dwpush)})
       toast('已推送至该面板')
       await load()
       openAccount(selfId)
@@ -1596,12 +1617,12 @@ function openAccount(selfId){
   })
   // 抽屉内：广播到全部面板
   set('dwBroadcast', btn=>btn.onclick=async()=>{
-    if(!android) return
+    if(!farmBot) return
     btn.disabled=true
     const old=btn.innerHTML
     btn.innerHTML=`<span class="spin">${ICONS.refresh}</span>广播中`
     try{
-      const j=await post('api/broadcast',{self_id:Number(g.self_id),protocol_id:android.protocol_id,nickname:g.nickname||''})
+      const j=await post('api/broadcast',{self_id:Number(g.self_id),protocol_id:farmBot.protocol_id,nickname:g.nickname||''})
       const rs=Array.isArray(j.results)?j.results:[]
       const okN=rs.filter(r=>r.ok).length
       toast('广播完成：'+okN+'/'+rs.length+' 个面板成功', okN===rs.length)
@@ -1678,7 +1699,7 @@ function renderDonut(online,total){
 let lastAccountViewKey=''
 function accountViewKey(s){
  const cfg=s.config||{},now=Number(s.now)||Date.now(),limit=(Number(cfg.staleHours)>0?Number(cfg.staleHours):48)*3600000
- const accounts=(s.accounts||[]).map(a=>[a.self_id,a.protocol_id,a.nickname,a.remark,a.online,a.platform,a.protocol_version,a.level,a.friend_count,a.group_count,a.code_age_ms==null?null:Math.round(now-a.code_age_ms),a.code_age_ms!=null&&a.code_age_ms>limit])
+ const accounts=(s.accounts||[]).map(a=>[a.self_id,a.protocol_id,a.nickname,a.remark,a.online,a.platform,a.protocol_type,a.protocol_version,a.level,a.friend_count,a.group_count,a.code_age_ms==null?null:Math.round(now-a.code_age_ms),a.code_age_ms!=null&&a.code_age_ms>limit])
  const panels=(s.panels||[]).map(p=>[p.baseUrl,p.ok,!!p.checking,(p.accounts||[]).map(a=>[a.uin??a.qq,a.running,a.hasCode,a.name,a.platform])])
  return JSON.stringify([accounts,panels,cfg.enabled,cfg.activePanel,cfg.staleHours,cfg.panels,s.routing,accountMedia.matches,accFilter,accSort,accSortDir,$('search')?.value,$('groupFilter')?.value,[...selected].sort()])
 }
@@ -1751,7 +1772,7 @@ function render(s){
     const kw=(($('search')?.value)||'').trim().toLowerCase()
     let groupList=allGroups.filter(g=>
       !kw||String(g.self_id).includes(kw)||g.nickname.toLowerCase().includes(kw)||g.remark.toLowerCase().includes(kw)
-      ||g.instances.some(a=>(a.platform||'').toLowerCase().includes(kw)))
+      ||g.instances.some(a=>farmLabel(a).toLowerCase().includes(kw)))
     const maxLevel=g=>Math.max(...g.instances.map(a=>Number(a.level)||0))
     const maxNum=(g,f)=>Math.max(...g.instances.map(a=>Number(a[f])||0))
     const cmpVal={
@@ -1786,24 +1807,22 @@ function render(s){
     const emptyMsg=emptyTitle+'<p class="empty-help">试试其他关键词，或清除状态与分组筛选。</p><button type="button" class="mini-btn" data-reset-account-filters>清除筛选</button>'
     if(!accountMedia.matches){
     const accHtml=(()=>{
-      if(!s.accounts.length) return `<tr><td colspan="8"><div class="empty">${ICONS.off}<div>暂无 Android 账号<br><span class="faint">请在萌卡框架登录手机 / 平板协议账号</span></div></div></td></tr>`
+      if(!s.accounts.length) return `<tr><td colspan="8"><div class="empty">${ICONS.off}<div>暂无 Android 或 Linux QQ 账号<br><span class="faint">请在萌卡框架登录手机、平板或 Linux QQ 账号</span></div></div></td></tr>`
       if(!groupList.length) return `<tr><td colspan="8"><div class="empty">${ICONS.off}<div>${emptyMsg}</div></div></td></tr>`
       return groupList.map(g=>{
-        const insts=g.instances.slice().sort((x,y)=>((y.platform||'').includes('android')-(x.platform||'').includes('android'))||(x.protocol_id-y.protocol_id))
+        const insts=g.instances.slice().sort(farmOrder)
         const onlineN=insts.filter(a=>a.online).length
         const hits=panelHits(g.self_id)
         const rows=insts.map((a,idx)=>{
           const plat=(a.platform||'').toLowerCase(), isAndroid=plat.includes('android')
-          const platPill=`<span class="pill ${a.online?(isAndroid?'b':'n'):'n'}" title="${esc(a.protocol_version||a.platform||'')}">${isAndroid?ICONS.android:ICONS.pc}${esc(a.platform||'未知')} #${a.protocol_id}</span>`
+          const platPill=`<span class="pill ${a.online?(isAndroid?'b':'n'):'n'}" title="${esc(a.protocol_version||a.platform||'')}">${isAndroid?ICONS.android:ICONS.pc}${esc(farmLabel(a))} #${a.protocol_id}</span>`
           const farmCell=syncMarkup(g,s)
           const action=a.online
-            ?(isAndroid
-              ?`<button class="mini-btn btnPush" data-self="${a.self_id}" data-proto="${a.protocol_id}" data-nick="${esc(a.nickname||'')}" title="按上方推送目标创建任务">${ICONS.upload}推送</button>`
-              :'<span class="faint" title="仅 Android 协议支持农场 Code">协议不支持</span>')
+            ?`<button class="mini-btn btnPush" data-self="${a.self_id}" data-proto="${a.protocol_id}" data-nick="${esc(a.nickname||'')}" title="按上方推送目标创建任务">${ICONS.upload}推送</button>`
             :'<span class="faint">—</span>'
           const rowKey=`${a.self_id}:${a.protocol_id}`
-          const canSelect=a.online&&isAndroid
-          const checkCell=`<td class="c-check"><input type="checkbox" class="rowCheck" aria-label="选择 ${esc(g.nickname||String(g.self_id))} 协议 ${a.protocol_id}" data-key="${rowKey}" ${selected.has(rowKey)?'checked':''} ${canSelect?'':'disabled'} title="${canSelect?'选择推送':'离线或非安卓协议不可选'}"></td>`
+          const canSelect=a.online
+          const checkCell=`<td class="c-check"><input type="checkbox" class="rowCheck" aria-label="选择 ${esc(g.nickname||String(g.self_id))} 协议 ${a.protocol_id}" data-key="${rowKey}" ${selected.has(rowKey)?'checked':''} ${canSelect?'':'disabled'} title="${canSelect?'选择推送':'离线账号不可选'}"></td>`
           const accountCell=idx===0?`<td rowspan="${insts.length}"><div class="who" data-instances="${insts.length}" data-self="${g.self_id}" title="点击查看账号详情">
               <div class="avatar">${esc((g.nickname||String(g.self_id)).slice(0,1).toUpperCase())}</div>
               <div><div class="nick" title="${esc(g.nickname||'')}">${esc(g.nickname||'未命名')} <span class="agg"><span class="pill ${onlineN?'g':'n'}">${onlineN}/${insts.length} 在线</span></span></div>
@@ -1956,22 +1975,22 @@ function renderDiagnosis(s){
   const groups=collectGroups(s)
   const issues=[]
   for(const g of groups){
-    const android=g.instances.find(a=>(a.platform||'').toLowerCase().includes('android'))
-    if(!android) continue
+    const farmBot=onlineFarm(g)
+    if(!farmBot) continue
     const hit=panelHits(g.self_id).find(h=>h.hit)
-    if(android.online&&!hit) issues.push({uin:g.self_id,proto:android.protocol_id,type:'push',label:'萌卡在线但未接入面板'})
-    else if(hit&&android.online&&g.codeAge>staleH*3600000) issues.push({uin:g.self_id,proto:android.protocol_id,type:'push',label:`Code 已 ${(g.codeAge/3600000).toFixed(0)} 小时未更新`})
+    if(farmBot.online&&!hit) issues.push({uin:g.self_id,proto:farmBot.protocol_id,type:'push',label:'萌卡在线但未接入面板'})
+    else if(hit&&farmBot.online&&g.codeAge>staleH*3600000) issues.push({uin:g.self_id,proto:farmBot.protocol_id,type:'push',label:`Code 已 ${(g.codeAge/3600000).toFixed(0)} 小时未更新`})
   }
-  // 面板内已停止的账号：萌卡有在线安卓实例的可用「重新推送」恢复，否则只能面板手动处理
+  // 面板内已停止的账号：萌卡有在线 Android 或 Linux QQ 实例的可用「重新推送」恢复，否则只能面板手动处理
   for(const p of (s.panels||[])){
     if(!p.ok) continue
     for(const a of (p.accounts||[])){
       if(a.running!==false) continue
       const g=groups.find(x=>String(x.self_id)===String(a.uin))
-      const android=g?.instances.find(i=>(i.platform||'').toLowerCase().includes('android')&&i.online)
-      issues.push(android
-        ?{uin:a.uin,proto:android.protocol_id,type:'push',label:`面板「${p.label}」账号已停止`}
-        :{uin:a.uin,proto:null,type:'manual',label:`面板「${p.label}」账号已停止，萌卡无在线安卓实例`})
+      const farmBot=onlineFarm(g)
+      issues.push(farmBot
+        ?{uin:a.uin,proto:farmBot.protocol_id,type:'push',label:`面板「${p.label}」账号已停止`}
+        :{uin:a.uin,proto:null,type:'manual',label:`面板「${p.label}」账号已停止，萌卡无在线 Android 或 Linux QQ 实例`})
     }
   }
   s._issues=issues
@@ -2082,7 +2101,7 @@ function renderPanels(s){
       ${accChips?`<div class="panel-accs"><span class="panel-accs-label">面板账号</span><div class="panel-accs-scroll">${accChips}</div></div>`:''}
       <div class="panel-actions">
         <button class="mini-btn" data-act="test" data-i="${i}" title="测试面板连通性（登录 + 拉取账号）">${ICONS.link}重新检测</button>
-        <button class="mini-btn" data-act="push" data-i="${i}" title="手动推送全部在线安卓账号到此面板">${ICONS.upload}推送到此</button>
+        <button class="mini-btn" data-act="push" data-i="${i}" title="手动推送全部在线 Android 或 Linux QQ 账号到此面板">${ICONS.upload}推送到此</button>
         <button class="mini-btn" data-act="edit" data-i="${i}" title="编辑面板">${ICONS.edit}${p.failureKind==='auth'||p.authBlocked||p.hasAuth===false?'更新凭据':'编辑'}</button>
         <details class="panel-more" data-panel-more="${esc(p.baseUrl)}"><summary>更多<span aria-hidden="true">⌄</span></summary><div class="panel-more-actions">
           <a class="mini-btn" href="${esc(p.baseUrl)}" target="_blank" rel="noopener" title="打开面板">${ICONS.link}打开面板</a>

@@ -142,6 +142,7 @@ readline.createInterface({ input: child.stdout }).on('line', line => {
       return send({
         type: 'action_result', id: msg.id, ok: true, data: [
           { self_id: 10001, nickname: 'MockBot', online: frameworkBotOnline, level: 42, friend_count: 10, group_count: 3, protocol: { id: 0, platform: 'android', version: '8.9.63' } },
+          { self_id: 10001, nickname: 'MockLinux', online: true, protocol: { id: 2, platform: 'PC', type: 'Linux' } },
           { self_id: 10002, nickname: 'MockPC', online: true, protocol: { id: 1, platform: 'windows' } },
         ],
       })
@@ -212,7 +213,7 @@ const health = await managedFetch(`${BASE}/api/managed/health`).then(r => r.json
 summarize('框架闸门 /api/managed/health', health?.active === true, health ? JSON.stringify(health) : '无响应')
 
 const state = await managedFetch(`${BASE}/api/state`).then(r => r.json()).catch(() => null)
-summarize('state 仅返回 Android 账号', Array.isArray(state?.accounts) && state.accounts.length === 1 && state.accounts[0].platform === 'android',
+summarize('state 返回 Android 和 Linux QQ，排除 Windows', Array.isArray(state?.accounts) && state.accounts.length === 2 && state.accounts[0].platform === 'android' && state.accounts[1].protocol_type === 'Linux',
   state ? `accounts=${state.accounts.length}` : '无响应')
 summarize('旧版单面板配置自动迁移', state?.config?.panels?.length === 1 && state.config.panels[0].baseUrl === farmURL, '')
 
@@ -263,7 +264,7 @@ sendLevelup(4, '项目开关')
 const duplicateBlocked = await waitFor(() => levelupReplies.some(r => levelupReplyText(r).includes('已有补挂正在执行')))
 const projectWhileRunning = await waitFor(() => levelupReplies.some(r => levelupReplyText(r).includes('浏览动态-开启')))
 const farmDuringRun = await managedFetch(BASE + '/api/state?view=accounts').then(r => r.json())
-summarize('后台补挂等待结果期间拒绝重复执行，私聊和农场状态仍可用', duplicateBlocked && projectWhileRunning && levelupRuns.length === 1 && farmDuringRun.accounts?.length === 1)
+summarize('后台补挂等待结果期间拒绝重复执行，私聊和农场状态仍可用', duplicateBlocked && projectWhileRunning && levelupRuns.length === 1 && farmDuringRun.accounts?.length === 2 && farmDuringRun.accounts.some(a=>a.protocol_type==='Linux'))
 if (pendingLevelupRun) {
   send({ type: 'action_result', id: pendingLevelupRun, ok: true, data: {
     status: 'completed', results: [{ task: '浏览动态', status: 'confirmed', success: true }],
@@ -294,7 +295,7 @@ summarize('bot_online 等待框架账号状态刷新后自动推送最新 Code',
 summarize('重复 bot_online 事件合并为一条自动任务', onlineTasks.length === automaticTasksBefore + 1, `automatic tasks=${onlineTasks.length}`)
 
 const pushAll = await managedFetch(`${BASE}/api/push_all`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(r => r.json()).catch(() => null)
-summarize('管理端推送全部', pushAll?.ok === true && Array.isArray(pushAll.results) && pushAll.results.length === 1, `results=${pushAll?.results?.length}`)
+summarize('同号双协议推送到同一面板只执行一次', pushAll?.ok === true && Array.isArray(pushAll.results) && pushAll.results.length === 1 && pushAll.results[0].protocol_id === 0, `results=${pushAll?.results?.length}`)
 summarize('推送结果统计', pushAll?.state?.stats?.todayOk >= 1, JSON.stringify(pushAll?.state?.stats))
 
 const tp = await managedFetch(`${BASE}/api/test_panel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"panel":0}' }).then(r => r.json()).catch(() => null)

@@ -74,7 +74,6 @@ func (e *Engine) password(qq int64, password string) error {
 		p := selector(qq, b.PID)
 		p["new_protocol_id"] = b.PID
 		p["password"] = password
-		p["device_profile_id"] = b.Device
 		p["nt"] = 1
 		if _, err = Call(e.API, "update_account", p); err != nil {
 			return err
@@ -142,7 +141,7 @@ func (e *Engine) acceptLogin(qq int64, r Object) error {
 	case "security":
 		methods := Obj(r["security_verify"])
 		if methods == nil {
-			v, err := Call(e.API, "get_security_verify_methods", selector(qq, f.PID))
+			v, err := Call(e.API, "ntlogin_get_security_verify_methods", selector(qq, f.PID))
 			if err != nil {
 				return err
 			}
@@ -240,7 +239,7 @@ func (e *Engine) continueLogin(qq int64) error {
 	if f.Stage == "security_qr" {
 		p := selector(qq, f.PID)
 		p["guarantee_token"] = f.QRToken
-		v, err := Call(e.API, "query_security_verify_qr", p)
+		v, err := Call(e.API, "ntlogin_query_security_verify_qr", p)
 		if err != nil {
 			return err
 		}
@@ -301,17 +300,7 @@ func (e *Engine) startLinux(qq int64) error {
 	if err != nil {
 		return err
 	}
-	// Enforce passwordless QR login even for a pre-existing manually created Linux instance.
-	if old != nil {
-		p := selector(qq, b.PID)
-		p["new_protocol_id"] = b.PID
-		p["password"] = ""
-		p["device_profile_id"] = b.Device
-		p["nt"] = 1
-		if _, err = Call(e.API, "update_account", p); err != nil {
-			return err
-		}
-	}
+	// Preserve saved credentials and let Mengka try cache_login first.
 	f := e.newSession("linux", "backend", b.PID)
 	e.setFlow(qq, f)
 	v, err := Call(e.API, "login_account", selector(qq, b.PID))
@@ -439,7 +428,7 @@ func (e *Engine) startSMS(qq, kind int64) error {
 	p := selector(qq, f.PID)
 	p["verify_type"] = kind
 	p["sign"] = sign
-	v, err := Call(e.API, "get_sms", p)
+	v, err := Call(e.API, "ntlogin_get_sms", p)
 	if err != nil {
 		return err
 	}
@@ -477,7 +466,7 @@ func (e *Engine) checkSMS(qq int64, code string) error {
 	if f.VerifyType == 4 {
 		p["code"] = code
 	}
-	v, err := Call(e.API, "check_sms", p)
+	v, err := Call(e.API, "ntlogin_check_sms", p)
 	if err != nil {
 		return err
 	}
@@ -521,7 +510,7 @@ func (e *Engine) securityQR(qq int64) error {
 	if !allowed {
 		return e.reply(qq, "security_qr_unsupported")
 	}
-	v, err := Call(e.API, "get_security_verify_qr", selector(qq, f.PID))
+	v, err := Call(e.API, "ntlogin_get_security_verify_qr", selector(qq, f.PID))
 	if err != nil {
 		return err
 	}

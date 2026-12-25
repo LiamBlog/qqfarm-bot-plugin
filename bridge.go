@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -35,6 +36,7 @@ type Bot struct {
 
 	Protocol struct {
 		ID       int64  `json:"id"`
+		Type     string `json:"type"`
 		Platform string `json:"platform"`
 		Version  string `json:"version"`
 	} `json:"protocol"`
@@ -46,6 +48,38 @@ func (b *Bot) normalize() {
 	b.ProtoVer = b.Protocol.Version
 }
 
+func (b Bot) supportsFarm() bool {
+	return b.isAndroid() || strings.EqualFold(b.Platform, "Linux") || (strings.EqualFold(b.Platform, "PC") && strings.EqualFold(b.Protocol.Type, "Linux"))
+}
+
+// A panel has one farm per QQ. Apply protocol routing before claiming each destination.
+func farmCandidates(bots []Bot) []Bot {
+	out := make([]Bot, 0, len(bots))
+	for _, b := range bots {
+		if b.Online && b.supportsFarm() {
+			out = append(out, b)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.isAndroid() != b.isAndroid() {
+			return a.isAndroid()
+		}
+		return a.ProtocolID < b.ProtocolID
+	})
+	return out
+}
+
+type farmDestinations map[string]bool
+
+func (seen farmDestinations) claim(bot Bot, base string) bool {
+	key := base + ":" + strconv.FormatInt(bot.SelfID, 10)
+	if seen[key] {
+		return false
+	}
+	seen[key] = true
+	return true
+}
 func (b Bot) isAndroid() bool {
 	return strings.Contains(strings.ToLower(b.Platform), "android")
 }
@@ -635,7 +669,7 @@ func (b *Bridge) pushAccount(bot Bot, index int) (map[string]any, error) {
 	}
 	panel := panels[index]
 	// 同一账号同一面板同时只允许一个推送在途：巡检/定时/手动叠加时直接跳过
-	pushKey := fmt.Sprintf("%s:%d:%d", panel.BaseURL, bot.SelfID, bot.ProtocolID)
+	pushKey := fmt.Sprintf("%s:%d", panel.BaseURL, bot.SelfID)
 	b.pushingMu.Lock()
 	if b.pushing[pushKey] {
 		b.pushingMu.Unlock()
@@ -832,19 +866,11 @@ func (b *Bridge) PushAllOnline(index int) []map[string]any {
 		return nil
 	}
 	targets := make([]Bot, 0, len(bots))
-	skipped := 0
-	for _, bot := range bots {
-		if !bot.Online {
-			continue
-		}
-		if bot.isAndroid() {
+	seen := farmDestinations{}
+	for _, bot := range farmCandidates(bots) {
+		if seen.claim(bot, "") {
 			targets = append(targets, bot)
-		} else {
-			skipped++
 		}
-	}
-	if skipped > 0 {
-		logf("推送全部：跳过 %d 个非 Android 协议账号（仅 Android 支持农场 Code）", skipped)
 	}
 	if len(targets) == 0 {
 		return []map[string]any{}
@@ -1254,7 +1280,7 @@ func (b *Bridge) OnBotOnline(event map[string]any) {
 		logf("QQ %d（协议 %d）上线状态未确认，跳过自动推送", selfID, protoID)
 		return
 	}
-	if !me.isAndroid() {
+	if !me.supportsFarm() {
 		logf("QQ %d（%s 协议）不支持农场 Code，忽略上线事件", selfID, me.Platform)
 		return
 	}
@@ -1284,7 +1310,7 @@ func (b *Bridge) OnBotOffline(event map[string]any) {
 	protoID := int64(toFloat(event["protocol_id"]))
 	if bots, err := b.botList(); err == nil {
 		for _, bot := range bots {
-			if bot.SelfID == selfID && bot.ProtocolID == protoID && !bot.isAndroid() {
+			if bot.SelfID == selfID && bot.ProtocolID == protoID && !bot.supportsFarm() {
 				logf("QQ %d（%s 协议）离线，不记录动态", selfID, bot.Platform)
 				return
 			}
@@ -1307,11 +1333,12 @@ func (b *Bridge) RefreshStaleCodes() []map[string]any {
 		return nil
 	}
 	results := []map[string]any{}
-	for _, bot := range bots {
-		if !bot.Online || !bot.isAndroid() {
-			continue
-		}
+	seen := farmDestinations{}
+	for _, bot := range farmCandidates(bots) {
 		for _, base := range b.ops.Targets(bot, true) {
+			if !seen.claim(bot, base) {
+				continue
+			}
 			b.mu.Lock()
 			ts, ok := b.pushTimes[targetPushKey(base, bot)]
 			if !ok {
@@ -1469,12 +1496,7 @@ func (b *Bridge) RepairMissing() []map[string]any {
 		logf("自动巡检获取账号列表失败：%v", err)
 		return results
 	}
-	online := map[int64]Bot{}
-	for _, bot := range bots {
-		if bot.Online && bot.isAndroid() {
-			online[bot.SelfID] = bot
-		}
-	}
+	online := farmCandidates(bots)
 	if len(online) == 0 {
 		return results
 	}
@@ -1498,8 +1520,10 @@ func (b *Bridge) RepairMissing() []map[string]any {
 				}
 			}
 		}
-		for selfID, bot := range online {
-			if b.ops != nil && !b.ops.AutoAllowed(bot, panel.BaseURL) {
+		seen := farmDestinations{}
+		for _, bot := range online {
+			selfID := bot.SelfID
+			if b.ops != nil && !b.ops.AutoAllowed(bot, panel.BaseURL) || !seen.claim(bot, panel.BaseURL) {
 				continue
 			}
 			uin := strconv.FormatInt(selfID, 10)

@@ -73,7 +73,7 @@ function syncAccountInputs(s){
  const groups=s.routing?.groups||{},current=$('groupFilter').value;
  setSelectOptions('groupFilter','<option value="">全部分组</option>'+Object.keys(groups).sort().map(g=>`<option>${esc(g)}</option>`).join(''),!!current&&!Object.hasOwn(groups,current));
  // Preserve selections across filters, but never retain unavailable instances.
- const valid=new Set((s.accounts||[]).filter(a=>a.online&&(a.platform||'').toLowerCase().includes('android')).map(keyOf));
+ const valid=new Set((s.accounts||[]).filter(a=>a.online).map(keyOf));
  for(const id of selected)if(!valid.has(id))selected.delete(id);
 }
 function renderEnhancements(s){
@@ -142,7 +142,7 @@ function renderRouting(s,force=false){
  routingDraft=JSON.parse(JSON.stringify(s.routing||{accounts:{},groups:{}}));routingDraft.accounts||={};routingDraft.groups||={};const opts=panelOptions(s);
  $('groupRoutes').innerHTML=Object.entries(routingDraft.groups).map(([g,targets])=>`<div class="group-route"><strong>${esc(g)}</strong><label>分组目标<select multiple size="2" data-group-target="${esc(g)}">${opts}</select></label><button class="mini-btn danger" data-delete-group="${esc(g)}">删除分组</button></div>`).join('')||'<p class="faint">暂无分组，未指定路由时使用默认面板。</p>';
  $('groupRoutes').querySelectorAll('[data-group-target]').forEach(el=>{for(const o of el.options)o.selected=routingDraft.groups[el.dataset.groupTarget].includes(o.value)});
- const groups=Object.keys(routingDraft.groups).sort();$('accountPolicies').innerHTML=(s.accounts||[]).map(a=>{const key=keyOf(a),p=routingDraft.accounts[key]||{};return`<div class="policy-row" data-policy-key="${key}"><div><strong>${esc(a.nickname||String(a.self_id))}</strong><div class="faint">${a.self_id} · 协议 ${a.protocol_id}</div></div><label>所属分组<select data-policy-group><option value="">未分组</option>${groups.map(g=>`<option ${p.group===g?'selected':''}>${esc(g)}</option>`).join('')}</select></label><label>单独目标（可多选）<select multiple size="2" data-policy-targets>${opts}</select><small>不选则继承分组 / 默认面板</small></label><label class="pause-label"><input type="checkbox" data-policy-paused ${p.paused?'checked':''}>暂停自动推送</label></div>`}).join('')||'<p class="faint">等待框架中的 Android 账号。</p>';
+ const groups=Object.keys(routingDraft.groups).sort();$('accountPolicies').innerHTML=(s.accounts||[]).map(a=>{const key=keyOf(a),p=routingDraft.accounts[key]||{};return`<div class="policy-row" data-policy-key="${key}"><div><strong>${esc(a.nickname||String(a.self_id))}</strong><div class="faint">${a.self_id} · 协议 ${a.protocol_id}</div></div><label>所属分组<select data-policy-group><option value="">未分组</option>${groups.map(g=>`<option ${p.group===g?'selected':''}>${esc(g)}</option>`).join('')}</select></label><label>单独目标（可多选）<select multiple size="2" data-policy-targets>${opts}</select><small>不选则继承分组 / 默认面板</small></label><label class="pause-label"><input type="checkbox" data-policy-paused ${p.paused?'checked':''}>暂停自动推送</label></div>`}).join('')||'<p class="faint">等待框架中的 Android 或 Linux QQ 账号。</p>';
  $('accountPolicies').querySelectorAll('[data-policy-key]').forEach(row=>{const p=routingDraft.accounts[row.dataset.policyKey]||{};for(const opt of row.querySelector('[data-policy-targets]').options)opt.selected=(p.targets||[]).includes(opt.value)});$('routingStatus').textContent='';$('saveRouting').disabled=true;
 }
 function historyParams(){const q=new URLSearchParams({limit:'50',offset:String(historyOffset)});for(const [id,key]of [['histAccount','account'],['histPanel','panel'],['histOutcome','outcome'],['histFrom','from'],['histTo','to']])if($(id).value)q.set(key,$(id).value);return q}
@@ -416,3 +416,47 @@ $('bundleFile').onchange=async()=>{
  }catch(error){$('bundleStatus').textContent='恢复未完成：'+error.message;toast(error.message,false)}
  finally{configRestoring=false;syncDisabledSettings();$('routingDetails').inert=false;$('panel-levelup').inert=false;$('panel-panels').inert=false;$('settingsBackup').removeAttribute('aria-busy');bundleLock(false)}
 };
+
+// Refract the backdrop only. Each rounded rectangle uses its own normal map.
+;(() => {
+  const maps=document.getElementById('lensMaps');
+  if(!maps || !window.ResizeObserver || !CSS.supports('backdrop-filter','url(#glass)'))return;
+  const reduced=matchMedia('(prefers-reduced-transparency: reduce), (forced-colors: active)');
+  const tiles=[...document.querySelectorAll('.stats .stat[data-stat],.levelup-panel .metric')];
+  const ns='http://www.w3.org/2000/svg';
+  function svg(tag,attrs){
+    const node=document.createElementNS(ns,tag);
+    for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+    return node;
+  }
+  function draw(tile){
+    const w=tile.offsetWidth,h=tile.offsetHeight;
+    if(!w||!h||reduced.matches)return;
+    const id='tideLens'+tiles.indexOf(tile);
+    const old=document.getElementById(id);
+    const radius=parseFloat(getComputedStyle(tile).borderTopLeftRadius);
+    const size=[w,h,radius].join('-');
+    if(old?.dataset.size===size)return;
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const ctx=c.getContext('2d');if(!ctx)return;
+    const map=ctx.createImageData(w,h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const dx=x-Math.min(w-radius,Math.max(radius,x));
+      const dy=y-Math.min(h-radius,Math.max(radius,y));
+      const len=Math.hypot(dx,dy), depth=Math.max(0,radius-len);
+      const bend=len && depth<12 ? -120*Math.pow(1-depth/12,2)/len : 0;
+      const i=(y*w+x)*4;
+      map.data[i]=128+dx*bend;map.data[i+1]=128+dy*bend;map.data[i+3]=255;
+    }
+    ctx.putImageData(map,0,0);
+    const filter=svg('filter',{id,x:0,y:0,width:'100%',height:'100%','color-interpolation-filters':'sRGB'});
+    filter.dataset.size=size;
+    filter.append(svg('feImage',{href:c.toDataURL(),width:'100%',height:'100%',preserveAspectRatio:'none',result:'normals'}),
+      svg('feDisplacementMap',{in:'SourceGraphic',in2:'normals',scale:31,xChannelSelector:'R',yChannelSelector:'G'}));
+    if(old)old.replaceWith(filter);else maps.append(filter);
+    tile.style.setProperty('--bend','blur(3px) url(#'+id+')');
+  }
+  const observer=new ResizeObserver(entries=>entries.forEach(e=>draw(e.target)));
+  function sync(){observer.disconnect();if(!reduced.matches)tiles.forEach(t=>observer.observe(t))}
+  reduced.addEventListener?.('change',sync);sync();
+})();

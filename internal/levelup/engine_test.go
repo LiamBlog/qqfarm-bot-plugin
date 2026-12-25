@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,7 +24,6 @@ type fakeAPI struct {
 	mu                     sync.Mutex
 	calls                  []invocation
 	accounts               []any
-	profiles               []any
 	settings               Object
 	supported              []any
 	taskRows               []any
@@ -37,11 +35,8 @@ type fakeAPI struct {
 	runErr                 error
 	statusResult           Object
 	addUnknown             bool
-	createErr              error
-	createMalformed        bool
 	contextFailAfterCreate bool
 	directoryWait          <-chan struct{}
-	stealCreated           bool
 	addErr                 error
 	loginErr               error
 	queryErr               error
@@ -74,30 +69,10 @@ func (f *fakeAPI) Call(ctx context.Context, action string, p Object) (any, error
 				return nil, ctx.Err()
 			}
 		}
-		if f.contextFailAfterCreate && f.hasCreated() {
+		if f.contextFailAfterCreate && len(f.accounts) > 1 {
 			return nil, errors.New("CONTEXT_UNAVAILABLE")
 		}
 		return Object{"api_version": int64(2), "scope": "framework", "accounts": f.accounts, "protocols": []any{Object{"id": int64(0), "platform": "Android", "type": "Phone", "state": true}, Object{"id": int64(1), "platform": "Android", "type": "Pad", "state": true}, Object{"id": int64(2), "platform": "PC", "type": "Linux", "state": true}}}, nil
-	case "create_device_profile":
-		if f.createErr != nil {
-			return nil, f.createErr
-		}
-		if f.createMalformed {
-			return Object{}, nil
-		}
-		id := int64(100)
-		for _, p := range f.profiles {
-			if n := Int(Obj(p)["id"]); n >= id {
-				id = n + 1
-			}
-		}
-		f.profiles = append(f.profiles, Object{"id": id, "name": "fixture-created"})
-		if f.stealCreated {
-			f.accounts = append(f.accounts, account(other, 0, id, 0, "phone"))
-		}
-		return Object{"id": id, "name": "fixture-created"}, nil
-	case "get_device_profile_list":
-		return f.profiles, nil
 	case "send_friend_msg":
 		return Object{"success": true, "message_id": int64(42)}, nil
 	case "add_account":
@@ -111,7 +86,7 @@ func (f *fakeAPI) Call(ctx context.Context, action string, p Object) (any, error
 		if Int(p["protocol_id"]) == 2 {
 			kind = "linux"
 		}
-		f.accounts = append(f.accounts, account(Int(p["self_id"]), Int(p["protocol_id"]), Int(p["device_profile_id"]), 0, kind))
+		f.accounts = append(f.accounts, account(Int(p["self_id"]), Int(p["protocol_id"]), int64(len(f.accounts)+1), 0, kind))
 		return nil, nil
 	case "update_account":
 		for _, v := range f.accounts {
@@ -143,11 +118,11 @@ func (f *fakeAPI) Call(ctx context.Context, action string, p Object) (any, error
 			}
 		}
 		return nil, nil
-	case "get_security_verify_methods":
+	case "ntlogin_get_security_verify_methods":
 		return Object{"next": "security", "methods": Object{"verify_list": []any{int64(3), int64(4), int64(10)}, "sign": "initial-private-sign"}}, nil
-	case "get_sms":
+	case "ntlogin_get_sms":
 		return Object{"next": "security", "sign": "new-private-sign", "sms": "fixture-content", "send_to": "1069"}, nil
-	case "check_sms", "confirm_identity_sms":
+	case "ntlogin_check_sms", "confirm_identity_sms":
 		for _, v := range f.accounts {
 			b := Obj(v)
 			if Int(b["self_id"]) == Int(p["self_id"]) && Int(Obj(b["protocol"])["id"]) == Int(p["protocol_id"]) {
@@ -157,9 +132,9 @@ func (f *fakeAPI) Call(ctx context.Context, action string, p Object) (any, error
 		return Object{"code": int64(0), "next": "done"}, nil
 	case "submit_identity_phone":
 		return Object{"next": "identity", "sms": "fixture-content", "send_to": "1069"}, nil
-	case "get_security_verify_qr":
+	case "ntlogin_get_security_verify_qr":
 		return Object{"next": "security", "guarantee_token": "private-security-token", "qr_url": "https://ssl.ptlogin2.qq.com/security?fixture=1"}, nil
-	case "query_security_verify_qr":
+	case "ntlogin_query_security_verify_qr":
 		return Object{"next": "security", "status": "waiting"}, nil
 	case "scan_qr":
 		if f.scanReply != nil {
@@ -228,7 +203,7 @@ func fixture(t *testing.T) (*Engine, *fakeAPI, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	api := &fakeAPI{accounts: []any{account(robot, 1, 1, 1, "pad")}, profiles: []any{Object{"id": int64(1)}, Object{"id": int64(2)}, Object{"id": int64(9)}}, settings: Object{"selected_tasks": []any{}, "schedule_enabled": false, "schedule_time": "07:30"}, supported: []any{"签到", "浏览动态", "电脑QQ在线"}, taskRows: []any{Object{"title": "签到", "is_done": false}, Object{"title": "浏览动态", "is_done": false}, Object{"title": "电脑QQ在线", "is_done": false}}}
+	api := &fakeAPI{accounts: []any{account(robot, 1, 1, 1, "pad")}, settings: Object{"selected_tasks": []any{}, "schedule_enabled": false, "schedule_time": "07:30"}, supported: []any{"签到", "浏览动态", "电脑QQ在线"}, taskRows: []any{Object{"title": "签到", "is_done": false}, Object{"title": "浏览动态", "is_done": false}, Object{"title": "电脑QQ在线", "is_done": false}}}
 	return NewEngine(t.Context(), api, store, Config{BotQQ: robot, SessionMinutes: 15, QuickLogin: true}), api, dir
 }
 func count(api *fakeAPI, a string) int {
@@ -304,7 +279,7 @@ func TestPasswordOwnershipLatestUnusedAndNoPersistedSecret(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := last(api, "add_account")
-	if Int(p["self_id"]) != user || Int(p["protocol_id"]) != 1 || Int(p["device_profile_id"]) != 2 || Str(p["password"]) != secret || Int(p["nt"]) != 1 {
+	if Int(p["self_id"]) != user || Int(p["protocol_id"]) != 1 || p["device_profile_id"] != nil || Str(p["password"]) != secret || Int(p["nt"]) != 1 {
 		t.Fatal("wrong creation identity/profile/password")
 	}
 	if e.flow(user).Stage != "backend" {
@@ -347,8 +322,8 @@ func TestUnknownCreateNeverReplayedAndReservationSurvivesRestart(t *testing.T) {
 	if count(api, "add_account") != 1 {
 		t.Fatal("unknown creation replayed")
 	}
-	if len(e.Store.Snapshot().Profiles) != 1 {
-		t.Fatal("reservation lost")
+	if len(e.Store.Snapshot().Intents) != 1 {
+		t.Fatal("pending request lost")
 	}
 }
 func TestExistingKeepsDeviceAndManualValidationEnablesNewTasks(t *testing.T) {
@@ -374,7 +349,7 @@ func TestExistingKeepsDeviceAndManualValidationEnablesNewTasks(t *testing.T) {
 		t.Fatal("new defaults/schedule preservation")
 	}
 	b, err := e.ensureAccount(user, "pad", "unused")
-	if err != nil || b.Device != 9 || count(api, "add_account") != 1 {
+	if err != nil || b.Device != 2 || count(api, "add_account") != 1 {
 		t.Fatal("existing device changed")
 	}
 }
@@ -406,7 +381,7 @@ func TestBatchSkipsDoneAndUnlinkedPCAndHasCooldown(t *testing.T) {
 	}
 	e.repairJobs.Wait()
 	batch := stringsList(lastRepair(api)["tasks"])
-	if len(batch) != 1 || batch[0] != "浏览动态" || !strings.Contains(message(api), "1 项已确认") || lastRepair(api)["pc_protocol_id"] != nil {
+	if len(batch) != 2 || batch[0] != "浏览动态" || batch[1] != pcOnlineTask || !strings.Contains(message(api), "2 项已确认") || lastRepair(api)["pc_protocol_id"] != nil {
 		t.Fatal("batch semantics")
 	}
 	if err := e.repair(user); err != nil {
@@ -436,7 +411,7 @@ func TestLinuxPasswordlessFailureFallsBackToUploadedImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := last(api, "add_account")
-	if Str(p["password"]) != "" || Int(p["protocol_id"]) != 2 || Int(p["device_profile_id"]) != 9 {
+	if Str(p["password"]) != "" || Int(p["protocol_id"]) != 2 || p["device_profile_id"] != nil {
 		t.Fatal("Linux/password/profile")
 	}
 	if count(api, "scan_qr") != 1 || count(api, "auth_qr") != 0 || count(api, "upload_friend_image") != 1 || count(api, "file_transfer") != 4 {
@@ -483,7 +458,7 @@ func TestSenderCannotChooseAnotherAccountInPasswordOrCommand(t *testing.T) {
 	if err := e.handle(user, "30000003 登录", "30000003 登录"); err != nil {
 		t.Fatal(err)
 	}
-	if count(api, "check_sms") != 0 {
+	if count(api, "ntlogin_check_sms") != 0 {
 		t.Fatal("unvalidated SMS")
 	}
 }
@@ -518,7 +493,7 @@ func TestSMSUsesCurrentReturnedSignAndUserIdentity(t *testing.T) {
 	if err := e.checkSMS(user, "123456"); err != nil {
 		t.Fatal(err)
 	}
-	p := last(api, "check_sms")
+	p := last(api, "ntlogin_check_sms")
 	if Int(p["self_id"]) != user || Str(p["sign"]) != "new-private-sign" || Str(p["code"]) != "123456" {
 		t.Fatal("SMS identity or stale sign")
 	}
@@ -576,126 +551,38 @@ func TestNewDefaultDoesNotOverwriteExistingAndRobotCannotBecomeTarget(t *testing
 	}
 }
 
-func (f *fakeAPI) hasCreated() bool {
-	for _, p := range f.profiles {
-		if Str(Obj(p)["name"]) == "fixture-created" {
-			return true
-		}
-	}
-	return false
-}
-func TestAutomaticDeviceCreationIndependentPadLinuxAndExisting(t *testing.T) {
+func TestFrameworkManagesDevices(t *testing.T) {
 	e, api, _ := fixture(t)
-	api.profiles = []any{Object{"id": int64(1)}}
-	pad, err := e.ensureAccount(user, "pad", "fixture")
-	if err != nil {
+	api.accounts = append(api.accounts, account(user, 2, 0, 0, "linux"), account(other, 1, 0, 0, "pad"))
+	if err := e.startLinux(user); err != nil {
 		t.Fatal(err)
 	}
-	linux, err := e.ensureAccount(user, "linux", "")
-	if err != nil {
-		t.Fatal(err)
+	if count(api, "update_account") != 0 || count(api, "login_account") != 1 {
+		t.Fatal("Linux login overwrote configuration")
 	}
-	if pad.Device == linux.Device || count(api, "create_device_profile") != 2 {
-		t.Fatal("devices must be independent")
-	}
-	if _, err = e.ensureAccount(user, "pad", "fixture"); err != nil || count(api, "create_device_profile") != 2 {
-		t.Fatal("existing device replaced", err)
-	}
-	for _, c := range api.calls {
-		for _, k := range []string{"node", "node_id", "nodeId", "proxy"} {
-			if _, ok := c.params[k]; ok {
-				t.Fatal("removed routing parameter", c.action)
-			}
-		}
-		if c.action == "create_device_profile" && len(c.params) != 0 {
-			t.Fatal("creation takes no parameters")
-		}
-	}
-}
-func TestUnknownDeviceCreationBlocksReplayAcrossRestart(t *testing.T) {
-	for _, malformed := range []bool{false, true} {
-		t.Run(fmt.Sprint(malformed), func(t *testing.T) {
-			e, api, dir := fixture(t)
-			api.profiles = []any{}
-			api.createMalformed = malformed
-			if !malformed {
-				api.createErr = &RemoteError{Code: "IPC_TIMEOUT", Uncertain: true}
-			}
-			if _, err := e.ensureAccount(user, "pad", "fixture"); !uncertain(err) {
-				t.Fatal(err)
-			}
-			store, err := OpenStore(dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			e.Store = store
-			if _, err = e.ensureAccount(user, "pad", "fixture"); !uncertain(err) {
-				t.Fatal(err)
-			}
-			if count(api, "create_device_profile") != 1 || count(api, "add_account") != 0 {
-				t.Fatal("uncertain request replayed")
-			}
-			// Administrator reconciles through the framework: a real unique account resolves the intent.
-			api.contextFailAfterCreate = false
-			api.accounts = append(api.accounts, account(user, 1, 10, 0, "pad"))
-			if _, err = e.ensureAccount(user, "pad", "fixture"); err != nil {
-				t.Fatal(err)
-			}
-			if len(e.Store.Snapshot().Intents) != 0 {
-				t.Fatal("manual reconciliation did not resolve intent")
-			}
-		})
-	}
-}
-func TestDefinitiveCreateRejectionCanRetry(t *testing.T) {
-	e, api, _ := fixture(t)
-	api.profiles = []any{}
-	api.createErr = &RemoteError{Code: "DENIED", Status: "restricted"}
-	if _, err := e.ensureAccount(user, "pad", "fixture"); err == nil {
-		t.Fatal("ignored rejection")
-	}
-	if len(e.Store.Snapshot().Intents) != 0 || count(api, "add_account") != 0 {
-		t.Fatal("rejection left intent or created account")
-	}
-	api.createErr = nil
 	if _, err := e.ensureAccount(user, "pad", "fixture"); err != nil {
 		t.Fatal(err)
 	}
+	if count(api, "create_device_profile")+count(api, "get_device_profile_list") != 0 {
+		t.Fatal("legacy device API called")
+	}
+	if _, ok := last(api, "add_account")["device_profile_id"]; ok {
+		t.Fatal("manual device binding")
+	}
 }
-func TestCreatedDeviceReservationSurvivesRefreshFailure(t *testing.T) {
-	e, api, dir := fixture(t)
-	api.profiles = []any{Object{"id": int64(1)}}
+func TestRefreshFailureReconcilesAccount(t *testing.T) {
+	e, api, _ := fixture(t)
 	api.contextFailAfterCreate = true
 	if _, err := e.ensureAccount(user, "pad", "fixture"); err == nil {
-		t.Fatal("refresh failure ignored")
+		t.Fatal("missing refresh failure")
 	}
-	store, err := OpenStore(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.Store = store
 	api.contextFailAfterCreate = false
-	if _, err = e.ensureAccount(user, "pad", "fixture"); err != nil {
-		t.Fatal(err)
-	}
-	if count(api, "create_device_profile") != 1 {
-		t.Fatal("lost created reservation")
+	if _, err := e.ensureAccount(user, "pad", "fixture"); err != nil || count(api, "add_account") != 1 {
+		t.Fatal("replayed creation", err)
 	}
 }
-func TestCreatedDeviceOccupiedByAnotherToolStopsAccountCreation(t *testing.T) {
+func TestDefinitiveAccountRejectionAllowsRetry(t *testing.T) {
 	e, api, _ := fixture(t)
-	api.profiles = []any{}
-	api.stealCreated = true
-	if _, err := e.ensureAccount(user, "pad", "fixture"); err == nil {
-		t.Fatal("shared device accepted")
-	}
-	if count(api, "add_account") != 0 {
-		t.Fatal("shared device bound")
-	}
-}
-func TestDefinitiveAccountRejectionRetainsDeviceForRetry(t *testing.T) {
-	e, api, _ := fixture(t)
-	api.profiles = []any{}
 	api.addErr = &RemoteError{Code: "DENIED", Status: "restricted"}
 	if _, err := e.ensureAccount(user, "pad", "fixture"); err == nil {
 		t.Fatal("ignored rejection")
@@ -704,8 +591,8 @@ func TestDefinitiveAccountRejectionRetainsDeviceForRetry(t *testing.T) {
 	if _, err := e.ensureAccount(user, "pad", "fixture"); err != nil {
 		t.Fatal(err)
 	}
-	if count(api, "create_device_profile") != 1 {
-		t.Fatal("created extra device after account rejection")
+	if count(api, "add_account") != 2 {
+		t.Fatal("account retry count")
 	}
 }
 func TestFrameworkContextRejectsLegacyAndIncompleteSnapshots(t *testing.T) {
@@ -724,7 +611,6 @@ func TestFrameworkContextRejectsLegacyAndIncompleteSnapshots(t *testing.T) {
 
 func TestConcurrentProvisioningCreatesIndependentDevices(t *testing.T) {
 	e, api, _ := fixture(t)
-	api.profiles = []any{}
 	errs := make(chan error, 2)
 	for _, qq := range []int64{user, other} {
 		go func(qq int64) { _, err := e.ensureAccount(qq, "pad", "fixture"); errs <- err }(qq)
@@ -734,8 +620,8 @@ func TestConcurrentProvisioningCreatesIndependentDevices(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if count(api, "create_device_profile") != 2 || len(e.Store.Snapshot().Profiles) != 2 {
-		t.Fatal("concurrent allocation lost device claims")
+	if count(api, "add_account") != 2 || len(e.Store.Snapshot().Intents) != 0 {
+		t.Fatal("concurrent account provisioning incomplete")
 	}
 }
 func TestLinuxAuthorizationRejectionNeverFallsThroughToQR(t *testing.T) {

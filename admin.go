@@ -83,7 +83,7 @@ func (a *Admin) stateView(historyLimit int, view string) map[string]any {
 
 	accounts := []any{}
 	for _, bot := range a.botsCached() {
-		if !bot.isAndroid() {
+		if !bot.supportsFarm() {
 			continue
 		}
 		var codeAge any
@@ -97,6 +97,7 @@ func (a *Admin) stateView(historyLimit int, view string) map[string]any {
 			"remark":           remarks[strconv.FormatInt(bot.SelfID, 10)],
 			"online":           bot.Online,
 			"platform":         bot.Platform,
+			"protocol_type":    bot.Protocol.Type,
 			"protocol_version": bot.ProtoVer,
 			"level":            bot.Level,
 			"friend_count":     bot.FriendCount,

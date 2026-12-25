@@ -91,10 +91,7 @@ func (a *Admin) serveOperations(w http.ResponseWriter, r *http.Request) bool {
 			}
 		}
 		selected := []Bot{}
-		for _, bot := range bots {
-			if !bot.Online || !bot.isAndroid() {
-				continue
-			}
+		for _, bot := range farmCandidates(bots) {
 			key := accountKey(bot.SelfID, bot.ProtocolID)
 			if body.Group != "" && routing.Accounts[key].Group != body.Group {
 				continue
@@ -105,16 +102,20 @@ func (a *Admin) serveOperations(w http.ResponseWriter, r *http.Request) bool {
 			selected = append(selected, bot)
 		}
 		if len(selected) == 0 {
-			fail(fmt.Errorf("没有可推送的在线 Android 账号"))
+			fail(fmt.Errorf("没有可推送的在线 Android 或 Linux QQ 账号"))
 			return true
 		}
 		ids := []string{}
+		seen := farmDestinations{}
 		for _, bot := range selected {
 			targets := body.PanelURLs
 			if len(targets) == 0 {
 				targets = a.bridge.ops.Targets(bot, false)
 			}
 			for _, base := range targets {
+				if !seen.claim(bot, base) {
+					continue
+				}
 				id, err := a.bridge.ops.Enqueue(bot, base, "manual", 0)
 				if err != nil {
 					fail(fmt.Errorf("已排队 %d 项；%w", len(ids), err))

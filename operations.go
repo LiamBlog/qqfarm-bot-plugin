@@ -489,7 +489,8 @@ func (o *Operations) Enqueue(bot Bot, base, source string, delay time.Duration) 
 	primaryBackup := source == "automatic" && normalizePanelStrategy(o.bridge.cfg.Get().PanelStrategy) == "primary_backup"
 	o.mu.Lock()
 	for _, t := range o.tasks {
-		if t.SelfID == bot.SelfID && t.ProtocolID == bot.ProtocolID && (t.PanelURL == base || primaryBackup && t.Source == "automatic") && taskActive(t.Status) {
+		recentAuto := source == "automatic" && t.Source == "automatic" && t.ProtocolID != bot.ProtocolID && t.Status == "succeeded" && time.Now().UnixMilli()-t.UpdatedAt < 60_000
+		if t.SelfID == bot.SelfID && (t.PanelURL == base || primaryBackup && t.Source == "automatic" && t.ProtocolID == bot.ProtocolID) && (taskActive(t.Status) || recentAuto) {
 			id := t.ID
 			o.mu.Unlock()
 			return id, nil
@@ -734,13 +735,21 @@ func (b *Bridge) QueueAutomatic(bot Bot) int {
 	return queued
 }
 func (b *Bridge) PushAutomaticAll() {
+	if b.ops == nil {
+		return
+	}
 	bots, err := b.botList()
 	if err != nil {
 		return
 	}
-	for _, bot := range bots {
-		if bot.Online && bot.isAndroid() {
-			b.QueueAutomatic(bot)
+	seen := farmDestinations{}
+	for _, bot := range farmCandidates(bots) {
+		for _, base := range b.ops.Targets(bot, true) {
+			if seen.claim(bot, base) {
+				if _, err := b.ops.Enqueue(bot, base, "automatic", 0); err != nil {
+					logf("自动任务创建失败：%v", err)
+				}
+			}
 		}
 	}
 }
